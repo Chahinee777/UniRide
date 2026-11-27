@@ -114,5 +114,37 @@ Each service exposes the same CRUD endpoints:
 }
 ```
 
+## Infrastructure (workshops: Eureka, Actuator, API Gateway)
+
+| Project | Port | Role |
+|---------|------|------|
+| `eureka-server` | 8761 | Service discovery (dashboard: http://localhost:8761) |
+| `api-gateway` | 8080 | Single entry point (8085 is taken by notification-service) |
+
+**Start order:** MySQL -> `eureka-server` -> the 7 services -> `api-gateway`.
+
+### Through the Gateway (use these URLs in Postman)
+`http://localhost:8080/api/users`, `/api/rides`, `/api/bookings`, `/api/payments`,
+`/api/notifications`, `/api/reviews`, `/api/complaints` (routes `lb://<service-name>`, resolved by Eureka).
+
+- Unified Swagger portal: http://localhost:8080/swagger-ui.html (dropdown with the 7 services)
+- Per-service Swagger: `http://localhost:<port>/swagger-ui.html`
+- Postman: import `UniRide-Gateway.postman_collection.json` (3 requests per service, all via the Gateway)
+
+### Actuator (each service)
+`/actuator/health` (details always shown, status reflected in Eureka), `/actuator/info`
+(name, version, description, team), `/actuator/metrics` (try `/actuator/metrics/http.server.requests`
+and `?tag=status:200`).
+
+### Load balancing
+Default = Round Robin. `api-gateway` forces **Random** for `user-service` only
+(`@LoadBalancerClient` + `UserLoadBalancerConfig`). To observe it, start a second instance:
+```bash
+cd user-service
+mvn spring-boot:run -Dspring-boot.run.arguments=--server.port=9081
+```
+then call `http://localhost:8080/api/users` several times and read the Gateway logs
+(use `ride-service` instead to observe the default Round Robin).
+
 ## Not included yet (next steps)
-Eureka, Config Server, API Gateway, Keycloak/JWT, OpenFeign calls between services, Kafka events, DTOs.
+Config Server, Keycloak/JWT, OpenFeign calls between services, Kafka events, DTOs.
