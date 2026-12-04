@@ -1,0 +1,115 @@
+{
+  "realm": "UniRide",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "roles": {
+    "client": {
+      "uniride-service": [
+        {
+          "name": "user",
+          "description": "Read access (GET)"
+        },
+        {
+          "name": "admin",
+          "description": "Full access (GET, POST, PUT, DELETE)"
+        }
+      ]
+    }
+  },
+  "clients": [
+    {
+      "clientId": "gateway",
+      "name": "gateway",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "rootUrl": "http://localhost:8080",
+      "baseUrl": "http://localhost:8080",
+      "adminUrl": "http://localhost:8080",
+      "redirectUris": [
+        "http://localhost:8080/*"
+      ],
+      "webOrigins": [
+        "*"
+      ],
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "gateway-secret",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": true
+    },
+    {
+      "clientId": "uniride-service",
+      "name": "uniride-service",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "redirectUris": [
+        "http://localhost:8080/*"
+      ],
+      "webOrigins": [
+        "*"
+      ],
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "uniride-secret",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": true
+    }
+  ],
+  "users": [
+    {
+      "username": "ahmed",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Ahmed",
+      "lastName": "Admin",
+      "email": "ahmed@uniride.tn",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "ahmed123",
+          "temporary": false
+        }
+      ],
+      "clientRoles": {
+        "uniride-service": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "username": "amine",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Amine",
+      "lastName": "User",
+      "email": "amine@uniride.tn",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "amine123",
+          "temporary": false
+        }
+      ],
+      "clientRoles": {
+        "uniride-service": [
+          "user"
+        ]
+      }
+    },
+    {
+      "username": "service-account-gateway",
+      "enabled": true,
+      "serviceAccountClientId": "gateway",
+      "clientRoles": {
+        "uniride-service": [
+          "user"
+        ]
+      }
+    }
+  ]
+}

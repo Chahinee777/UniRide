@@ -1,0 +1,195 @@
+# UniRide - Microservices (first validation: CRUD only)
+
+Spring Boot 3.3 / Java 17 / Maven / MySQL (local). One independent project per microservice,
+one MySQL database per service (created automatically on first start).
+
+| MS | Project | Port | Database | Base path |
+|----|---------|------|----------|-----------|
+| MS1 | `user-service` | 8081 | `uniride_user` | `/api/users` |
+| MS2 | `ride-service` | 8082 | `uniride_ride` | `/api/rides` |
+| MS3 | `booking-service` | 8083 | `uniride_booking` | `/api/bookings` |
+| MS4 | `payment-service` | 8084 | `uniride_payment` | `/api/payments` |
+| MS5 | `notification-service` | 8085 | `uniride_notification` | `/api/notifications` |
+| MS6 | `review-service` | 8086 | `uniride_review` | `/api/reviews` |
+| MS7 | `complaint-service` | 8087 | `uniride_complaint` | `/api/complaints` |
+
+## Prerequisites
+- JDK 17+, Maven 3.9+
+- MySQL running on `localhost:3306` (XAMPP/WAMP). Default credentials in each
+  `application.properties`: user `root`, empty password. Change them if yours differ.
+
+## Run a service
+```bash
+cd user-service
+mvn spring-boot:run
+```
+Or open the folder in IntelliJ / VS Code and run `*ServiceApplication`.
+
+Each service exposes the same CRUD endpoints:
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `<base>` | List all |
+| GET | `<base>/{id}` | Get one (404 if missing) |
+| POST | `<base>` | Create (201, validated) |
+| PUT | `<base>/{id}` | Update |
+| DELETE | `<base>/{id}` | Delete (204) |
+
+## Sample payloads
+
+**MS1 - User** (`POST /api/users`)
+```json
+{
+  "firstName": "Chahine",
+  "lastName": "Student",
+  "email": "student@esprit.tn",
+  "phone": "string",
+  "university": "string"
+}
+```
+
+**MS2 - Ride** (`POST /api/rides`)
+```json
+{
+  "driverId": 1,
+  "departure": "Tunis",
+  "destination": "ESPRIT Ghazela",
+  "departureTime": "2026-12-01T08:30:00",
+  "availableSeats": 3,
+  "pricePerSeat": 5.0,
+  "vehicleModel": "string",
+  "vehiclePlate": "string"
+}
+```
+
+**MS3 - Booking** (`POST /api/bookings`)
+```json
+{
+  "rideId": 1,
+  "passengerId": 1,
+  "seats": 2
+}
+```
+
+**MS4 - Payment** (`POST /api/payments`)
+```json
+{
+  "bookingId": 1,
+  "userId": 1,
+  "amount": 10.0,
+  "method": "CARD",
+  "transactionRef": "string"
+}
+```
+
+**MS5 - Notification** (`POST /api/notifications`)
+```json
+{
+  "userId": 1,
+  "title": "string",
+  "message": "string",
+  "seen": false
+}
+```
+
+**MS6 - Review** (`POST /api/reviews`)
+```json
+{
+  "rideId": 1,
+  "reviewerId": 1,
+  "driverId": 1,
+  "rating": 5,
+  "comment": "string"
+}
+```
+
+**MS7 - Complaint** (`POST /api/complaints`)
+```json
+{
+  "userId": 1,
+  "rideId": 1,
+  "subject": "string",
+  "description": "string",
+  "response": "string"
+}
+```
+
+## Infrastructure (workshops: Eureka, Actuator, API Gateway)
+
+| Project | Port | Role |
+|---------|------|------|
+| `eureka-server` | 8761 | Service discovery (dashboard: http://localhost:8761) |
+| `api-gateway` | 8080 | Single entry point (8085 is taken by notification-service) |
+
+**Start order:** MySQL -> `eureka-server` -> the 7 services -> `api-gateway`.
+
+### Through the Gateway (use these URLs in Postman)
+`http://localhost:8080/api/users`, `/api/rides`, `/api/bookings`, `/api/payments`,
+`/api/notifications`, `/api/reviews`, `/api/complaints` (routes `lb://<service-name>`, resolved by Eureka).
+
+- Unified Swagger portal: http://localhost:8080/swagger-ui.html (dropdown with the 7 services)
+- Per-service Swagger: `http://localhost:<port>/swagger-ui.html`
+- Postman: import `UniRide-Gateway.postman_collection.json` (3 requests per service, all via the Gateway)
+
+### Actuator (each service)
+`/actuator/health` (details always shown, status reflected in Eureka), `/actuator/info`
+(name, version, description, team), `/actuator/metrics` (try `/actuator/metrics/http.server.requests`
+and `?tag=status:200`).
+
+### Load balancing
+Default = Round Robin. `api-gateway` forces **Random** for `user-service` only
+(`@LoadBalancerClient` + `UserLoadBalancerConfig`). To observe it, start a second instance:
+```bash
+cd user-service
+mvn spring-boot:run -Dspring-boot.run.arguments=--server.port=9081
+```
+then call `http://localhost:8080/api/users` several times and read the Gateway logs
+(use `ride-service` instead to observe the default Round Robin).
+
+## RabbitMQ (workshop: asynchronous communication)
+
+Mapping of the workshop (Job -> Candidat) to UniRide:
+
+| Workshop | UniRide | Queue |
+|----------|---------|-------|
+| `JobProducer` (Job MS) | `RideProducer` in `ride-service` (on `POST /api/rides`) | `rideQueue` |
+| `JobProducer` (Job MS) | `BookingProducer` in `booking-service` (on `POST /api/bookings`) | `bookingQueue` |
+| `RabbitMQConfig` + `JobConsumer` (Candidat MS) | `RabbitMQConfig` + `RideConsumer` / `BookingConsumer` in `notification-service` | declares both queues |
+
+**Start order:** RabbitMQ -> Eureka -> `notification-service` (declares the queues) -> `ride-service` / `booking-service` -> Gateway.
+
+RabbitMQ: install Erlang + RabbitMQ (see the workshop) or `docker compose up -d rabbitmq`.
+UI: http://localhost:15672 (guest / guest).
+
+**Test:** `POST http://localhost:8080/api/rides` then check the console of `ride-service`
+(`Notification envoyée à RabbitMQ : ...`) and of `notification-service` (`NOUVELLE NOTIFICATION`).
+**Async test:** stop `notification-service`, create a ride, see 1 message *Ready* in `rideQueue`
+(Queues and Streams), restart `notification-service` and watch it consume the message.
+
+## Security with Keycloak (workshops: secure a MS + secure the Gateway)
+
+Realm **UniRide** is imported automatically from `keycloak/realm-export.json`:
+`docker compose up -d keycloak` -> http://localhost:8180 (admin / admin).
+
+| Item | Value |
+|------|-------|
+| Client `gateway` | confidential, secret `gateway-secret`, Service Accounts (Client Credentials) enabled |
+| Client `uniride-service` | confidential, secret `uniride-secret`, Direct Access Grants enabled, client roles `user` and `admin` |
+| User `ahmed` / `ahmed123` | role `admin` |
+| User `amine` / `amine123` | role `user` |
+
+Two layers:
+1. **Gateway** (`api-gateway`, reactive `SecurityConfig`): validates the JWT (signature, issuer, expiration); no token = **401**.
+2. **Each microservice** (`config/SecurityConfig`): same JWT validation + roles read from `resource_access.uniride-service.roles`:
+   `GET /api/**` -> `user` or `admin`; `POST/PUT/DELETE` -> `admin` only (**403** otherwise). `/actuator/**` and Swagger stay public.
+
+Token endpoint: `http://localhost:8180/realms/UniRide/protocol/openid-connect/token`.
+Postman: import `UniRide-Gateway.postman_collection.json`, run one request of folder *0 - Keycloak tokens*
+(the token is stored in `{{token}}` and used as Bearer by every other request).
+Expected: no token = 401; `amine` GET = 200 but POST = 403; `ahmed` POST = 201; `gateway` client-credentials token = read-only (role `user` on its service account).
+
+**Start order:** Keycloak + RabbitMQ -> Eureka -> `notification-service` -> other services -> Gateway.
+Dev-only credentials (do not reuse in production).
+
+## Not included yet (next steps)
+Config Server, OpenFeign calls between services, DTOs.
