@@ -1,0 +1,9 @@
+# Optional: RabbitMQ without installing Erlang/RabbitMQ on Windows
+#   docker compose up -d rabbitmq      -> AMQP 5672, UI http://localhost:15672 (guest / guest)
+services:
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: uniride-rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
