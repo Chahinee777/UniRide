@@ -191,5 +191,21 @@ Expected: no token = 401; `amine` GET = 200 but POST = 403; `ahmed` POST = 201; 
 **Start order:** Keycloak + RabbitMQ -> Eureka -> `notification-service` -> other services -> Gateway.
 Dev-only credentials (do not reuse in production).
 
+## Docker (all services + infrastructure)
+
+Each module has a multi-stage `Dockerfile` (Maven build, then a slim JRE 17 image) and a `.dockerignore`.
+`docker-compose.yml` starts MySQL, RabbitMQ, Keycloak (realm imported), Eureka, the 7 microservices and the Gateway:
+
+```bash
+docker compose up -d --build
+docker compose ps
+docker compose logs -f notification-service
+docker compose down        # add -v to wipe the MySQL volume
+```
+Same URLs as before (Gateway `http://localhost:8080`, Eureka `http://localhost:8761`, Keycloak `http://localhost:8180`).
+MySQL is published on host port **3307** (not 3306) to avoid a clash with a local XAMPP/WAMP.
+To run only the infrastructure and start the services from your IDE: `docker compose up -d mysql rabbitmq keycloak eureka-server`
+(then MySQL for the IDE services stays on your local 3306 unless you point them to 3307).
+
 ## Not included yet (next steps)
 Config Server, OpenFeign calls between services, DTOs.

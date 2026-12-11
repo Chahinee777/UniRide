@@ -1,14 +1,53 @@
-# Optional infrastructure with Docker (no Erlang / RabbitMQ / Keycloak install needed)
-#   docker compose up -d
-#   RabbitMQ : AMQP 5672, UI http://localhost:15672 (guest / guest)
-#   Keycloak : http://localhost:8180 (admin / admin), realm "UniRide" imported automatically
+# UniRide - full stack with Docker
+#   docker compose up -d --build        (first build takes a few minutes)
+#   docker compose logs -f api-gateway
+#   docker compose down                 (add -v to also delete MySQL data)
+#
+# Eureka dashboard   http://localhost:8761      RabbitMQ UI  http://localhost:15672 (guest / guest)
+# API Gateway        http://localhost:8080      Keycloak     http://localhost:8180  (admin / admin)
+# Swagger portal     http://localhost:8080/swagger-ui.html
+# MySQL (from host)  localhost:3307 (root, empty password)  -> 3307 so it does not clash with a local XAMPP/WAMP
+#
+# Containers cannot reach "localhost" of your PC, so each service overrides its
+# application.properties with environment variables (Spring relaxed binding).
+
+x-service-env: &service-env
+  EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+  EUREKA_INSTANCE_PREFERIPADDRESS: "true"
+  SPRING_RABBITMQ_HOST: rabbitmq
+  # Tokens are issued for http://localhost:8180/... (what Postman/browser use), so that is the expected issuer,
+  # but the signing keys are fetched from inside the Docker network.
+  SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUERURI: http://localhost:8180/realms/UniRide
+  SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWKSETURI: http://keycloak:8080/realms/UniRide/protocol/openid-connect/certs
+
 services:
+  # ---------------- Infrastructure ----------------
+  mysql:
+    image: mysql:8.0
+    container_name: uniride-mysql
+    environment:
+      MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
   rabbitmq:
     image: rabbitmq:3-management
     container_name: uniride-rabbitmq
     ports:
       - "5672:5672"
       - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
 
   keycloak:
     image: quay.io/keycloak/keycloak:26.0
@@ -21,3 +60,144 @@ services:
       - "8180:8080"
     volumes:
       - ./keycloak/realm-export.json:/opt/keycloak/data/import/realm-export.json:ro
+
+  eureka-server:
+    build: ./eureka-server
+    container_name: uniride-eureka
+    ports:
+      - "8761:8761"
+    restart: unless-stopped
+
+  # ---------------- Microservices ----------------
+  user-service:
+    build: ./user-service
+    container_name: uniride-user-service
+    ports:
+      - "8081:8081"
+    environment:
+      <<: *service-env
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/uniride_user?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    depends_on:
+      mysql:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+    restart: unless-stopped
+
+  ride-service:
+    build: ./ride-service
+    container_name: uniride-ride-service
+    ports:
+      - "8082:8082"
+    environment:
+      <<: *service-env
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/uniride_ride?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    depends_on:
+      mysql:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+      notification-service:
+        condition: service_started
+    restart: unless-stopped
+
+  booking-service:
+    build: ./booking-service
+    container_name: uniride-booking-service
+    ports:
+      - "8083:8083"
+    environment:
+      <<: *service-env
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/uniride_booking?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    depends_on:
+      mysql:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+      notification-service:
+        condition: service_started
+    restart: unless-stopped
+
+  payment-service:
+    build: ./payment-service
+    container_name: uniride-payment-service
+    ports:
+      - "8084:8084"
+    environment:
+      <<: *service-env
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/uniride_payment?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    depends_on:
+      mysql:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+    restart: unless-stopped
+
+  notification-service:
+    build: ./notification-service
+    container_name: uniride-notification-service
+    ports:
+      - "8085:8085"
+    environment:
+      <<: *service-env
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/uniride_notification?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    depends_on:
+      mysql:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+
+  review-service:
+    build: ./review-service
+    container_name: uniride-review-service
+    ports:
+      - "8086:8086"
+    environment:
+      <<: *service-env
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/uniride_review?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    depends_on:
+      mysql:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+    restart: unless-stopped
+
+  complaint-service:
+    build: ./complaint-service
+    container_name: uniride-complaint-service
+    ports:
+      - "8087:8087"
+    environment:
+      <<: *service-env
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/uniride_complaint?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    depends_on:
+      mysql:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+    restart: unless-stopped
+
+  # ---------------- Gateway (single entry point) ----------------
+  api-gateway:
+    build: ./api-gateway
+    container_name: uniride-api-gateway
+    ports:
+      - "8080:8080"
+    environment:
+      <<: *service-env
+    depends_on:
+      eureka-server:
+        condition: service_started
+      keycloak:
+        condition: service_started
+    restart: unless-stopped
+
+volumes:
+  mysql-data:
