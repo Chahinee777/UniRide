@@ -19,6 +19,32 @@
   },
   "clients": [
     {
+      "clientId": "uniride-frontend",
+      "name": "UniRide React frontend",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "rootUrl": "http://localhost:5173",
+      "baseUrl": "http://localhost:5173",
+      "redirectUris": [
+        "http://localhost:5173/*",
+        "http://localhost:3000/*"
+      ],
+      "webOrigins": [
+        "http://localhost:5173",
+        "http://localhost:3000"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:5173/*##http://localhost:3000/*"
+      },
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": true
+    },
+    {
       "clientId": "gateway",
       "name": "gateway",
       "enabled": true,
@@ -62,16 +88,16 @@
   ],
   "users": [
     {
-      "username": "ahmed",
+      "username": "admin",
       "enabled": true,
       "emailVerified": true,
-      "firstName": "Ahmed",
-      "lastName": "Admin",
-      "email": "ahmed@uniride.tn",
+      "firstName": "Admin",
+      "lastName": "UniRide",
+      "email": "admin@uniride.tn",
       "credentials": [
         {
           "type": "password",
-          "value": "ahmed123",
+          "value": "admin123",
           "temporary": false
         }
       ],
@@ -82,16 +108,16 @@
       }
     },
     {
-      "username": "amine",
+      "username": "chahine",
       "enabled": true,
       "emailVerified": true,
-      "firstName": "Amine",
+      "firstName": "Chahine",
       "lastName": "User",
-      "email": "amine@uniride.tn",
+      "email": "chahine@uniride.tn",
       "credentials": [
         {
           "type": "password",
-          "value": "amine123",
+          "value": "chahine123",
           "temporary": false
         }
       ],

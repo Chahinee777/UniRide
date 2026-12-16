@@ -175,8 +175,8 @@ Realm **UniRide** is imported automatically from `keycloak/realm-export.json`:
 |------|-------|
 | Client `gateway` | confidential, secret `gateway-secret`, Service Accounts (Client Credentials) enabled |
 | Client `uniride-service` | confidential, secret `uniride-secret`, Direct Access Grants enabled, client roles `user` and `admin` |
-| User `ahmed` / `ahmed123` | role `admin` |
-| User `amine` / `amine123` | role `user` |
+| User `admin` / `admin123` | role `admin` |
+| User `chahine` / `chahine123` | role `user` |
 
 Two layers:
 1. **Gateway** (`api-gateway`, reactive `SecurityConfig`): validates the JWT (signature, issuer, expiration); no token = **401**.
@@ -186,7 +186,7 @@ Two layers:
 Token endpoint: `http://localhost:8180/realms/UniRide/protocol/openid-connect/token`.
 Postman: import `UniRide-Gateway.postman_collection.json`, run one request of folder *0 - Keycloak tokens*
 (the token is stored in `{{token}}` and used as Bearer by every other request).
-Expected: no token = 401; `amine` GET = 200 but POST = 403; `ahmed` POST = 201; `gateway` client-credentials token = read-only (role `user` on its service account).
+Expected: no token = 401; `chahine` GET = 200 but POST = 403; `admin` POST = 201; `gateway` client-credentials token = read-only (role `user` on its service account).
 
 **Start order:** Keycloak + RabbitMQ -> Eureka -> `notification-service` -> other services -> Gateway.
 Dev-only credentials (do not reuse in production).
@@ -204,8 +204,28 @@ docker compose down        # add -v to wipe the MySQL volume
 ```
 Same URLs as before (Gateway `http://localhost:8080`, Eureka `http://localhost:8761`, Keycloak `http://localhost:8180`).
 MySQL is published on host port **3307** (not 3306) to avoid a clash with a local XAMPP/WAMP.
+
+**Settings:** credentials and memory come from `.env` (`copy .env.example .env` on Windows, `cp` elsewhere).
+Without `.env` the same dev defaults are used: MySQL `root` / `root`, RabbitMQ `guest` / `guest`, Keycloak `admin` / `admin`,
+512 MB per Spring container (lower `SERVICE_MEM_LIMIT` to `384m` on an 8 GB laptop).
+If you ran the stack before with an empty MySQL password, reset the volume once: `docker compose down -v`.
+
+**Startup order** is enforced by healthchecks (`docker compose ps` shows `healthy`):
+MySQL + RabbitMQ + Keycloak + Eureka -> `notification-service` (declares the queues) -> the other services -> `api-gateway`.
+The first start takes 2-4 minutes; the Gateway answers only once every service is healthy.
 To run only the infrastructure and start the services from your IDE: `docker compose up -d mysql rabbitmq keycloak eureka-server`
 (then MySQL for the IDE services stays on your local 3306 unless you point them to 3307).
+
+## Frontend (React + Liquid Glass UI)
+
+`frontend/` is a React 19 + Vite app that signs in with Keycloak (public client `uniride-frontend`, PKCE)
+and calls every CRUD endpoint through the Gateway.
+
+- **With Docker:** `docker compose up -d --build` also builds the `frontend` service: open http://localhost:3000.
+  nginx serves the built app and forwards `/api` to the Gateway inside the Docker network.
+- **For development:** `cd frontend && npm install && npm run dev`, then open http://localhost:5173 (hot reload).
+
+Details in [frontend/README.md](frontend/README.md).
 
 ## Not included yet (next steps)
 Config Server, OpenFeign calls between services, DTOs.

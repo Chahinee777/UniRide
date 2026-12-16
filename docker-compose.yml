@@ -1,24 +1,60 @@
 # UniRide - full stack with Docker
 #   docker compose up -d --build        (first build takes a few minutes)
+#   docker compose ps                   (wait until every service shows "healthy")
 #   docker compose logs -f api-gateway
 #   docker compose down                 (add -v to also delete MySQL data)
+#   Push to Docker Hub: set DOCKERHUB_USER (and TAG) in .env, then
+#     docker compose build && docker compose push eureka-server user-service ride-service booking-service payment-service notification-service review-service complaint-service api-gateway frontend
 #
-# Eureka dashboard   http://localhost:8761      RabbitMQ UI  http://localhost:15672 (guest / guest)
-# API Gateway        http://localhost:8080      Keycloak     http://localhost:8180  (admin / admin)
+# Eureka dashboard   http://localhost:8761      RabbitMQ UI  http://localhost:15672 (see .env)
+# Frontend (React)   http://localhost:3000
+# API Gateway        http://localhost:8080      Keycloak     http://localhost:8180  (see .env)
 # Swagger portal     http://localhost:8080/swagger-ui.html
-# MySQL (from host)  localhost:3307 (root, empty password)  -> 3307 so it does not clash with a local XAMPP/WAMP
+# MySQL (from host)  localhost:3307 (root / DB_PASSWORD from .env) -> 3307 so it does not clash with XAMPP/WAMP
 #
+# Credentials and JVM options come from .env (dev values, copy .env.example if missing).
 # Containers cannot reach "localhost" of your PC, so each service overrides its
 # application.properties with environment variables (Spring relaxed binding).
+#
+# Startup order is enforced with healthchecks:
+#   mysql + rabbitmq + keycloak + eureka -> notification-service (declares the queues)
+#   -> other services -> api-gateway
 
+# ---------- Shared blocks ----------
 x-service-env: &service-env
   EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
   EUREKA_INSTANCE_PREFERIPADDRESS: "true"
+  SPRING_DATASOURCE_USERNAME: root
+  SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-root}
   SPRING_RABBITMQ_HOST: rabbitmq
+  SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER:-guest}
+  SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
   # Tokens are issued for http://localhost:8180/... (what Postman/browser use), so that is the expected issuer,
   # but the signing keys are fetched from inside the Docker network.
   SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUERURI: http://localhost:8180/realms/UniRide
   SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWKSETURI: http://keycloak:8080/realms/UniRide/protocol/openid-connect/certs
+  # JVM sizes its heap from the container memory limit (read automatically by the JVM)
+  JAVA_TOOL_OPTIONS: ${JVM_OPTS:--XX:MaxRAMPercentage=75.0}
+
+# Spring Boot actuator health (port is filled per service)
+x-spring-healthcheck: &spring-healthcheck
+  interval: 10s
+  timeout: 5s
+  retries: 30
+  start_period: 40s
+
+x-spring-service: &spring-service
+  restart: unless-stopped
+  mem_limit: ${SERVICE_MEM_LIMIT:-512m}
+
+# Every microservice needs these (+ RabbitMQ for ride/booking/notification)
+x-base-deps: &base-deps
+  mysql:
+    condition: service_healthy
+  eureka-server:
+    condition: service_healthy
+  keycloak:
+    condition: service_healthy
 
 services:
   # ---------------- Infrastructure ----------------
@@ -26,20 +62,26 @@ services:
     image: mysql:8.0
     container_name: uniride-mysql
     environment:
-      MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-root}
     ports:
       - "3307:3306"
     volumes:
       - mysql-data:/var/lib/mysql
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      # 127.0.0.1 (TCP) so the check fails during the init phase, when MySQL only listens on its socket
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
       interval: 5s
       timeout: 5s
-      retries: 20
+      retries: 30
+      start_period: 20s
+    restart: unless-stopped
 
   rabbitmq:
     image: rabbitmq:3-management
     container_name: uniride-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-guest}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-guest}
     ports:
       - "5672:5672"
       - "15672:15672"
@@ -48,29 +90,49 @@ services:
       interval: 10s
       timeout: 10s
       retries: 10
+      start_period: 20s
+    restart: unless-stopped
 
   keycloak:
     image: quay.io/keycloak/keycloak:26.0
     container_name: uniride-keycloak
     command: start-dev --import-realm
     environment:
-      KC_BOOTSTRAP_ADMIN_USERNAME: admin
-      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      KC_HEALTH_ENABLED: "true"
     ports:
       - "8180:8080"
     volumes:
       - ./keycloak/realm-export.json:/opt/keycloak/data/import/realm-export.json:ro
+    healthcheck:
+      # The Keycloak image has no curl: plain HTTP request on the management port (9000) with bash
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    restart: unless-stopped
 
   eureka-server:
+    <<: *spring-service
     build: ./eureka-server
+    image: ${DOCKERHUB_USER:-uniride}/uniride-eureka-server:${TAG:-latest}
     container_name: uniride-eureka
+    environment:
+      JAVA_TOOL_OPTIONS: ${JVM_OPTS:--XX:MaxRAMPercentage=75.0}
     ports:
       - "8761:8761"
-    restart: unless-stopped
+    healthcheck:
+      <<: *spring-healthcheck
+      # No actuator in eureka-server: the registry endpoint answers once it is ready
+      test: ["CMD-SHELL", "curl -fs -o /dev/null http://localhost:8761/eureka/apps || exit 1"]
 
   # ---------------- Microservices ----------------
   user-service:
+    <<: *spring-service
     build: ./user-service
+    image: ${DOCKERHUB_USER:-uniride}/uniride-user-service:${TAG:-latest}
     container_name: uniride-user-service
     ports:
       - "8081:8081"
@@ -78,67 +140,15 @@ services:
       <<: *service-env
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/uniride_user?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
     depends_on:
-      mysql:
-        condition: service_healthy
-      eureka-server:
-        condition: service_started
-    restart: unless-stopped
-
-  ride-service:
-    build: ./ride-service
-    container_name: uniride-ride-service
-    ports:
-      - "8082:8082"
-    environment:
-      <<: *service-env
-      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/uniride_ride?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
-    depends_on:
-      mysql:
-        condition: service_healthy
-      eureka-server:
-        condition: service_started
-      rabbitmq:
-        condition: service_healthy
-      notification-service:
-        condition: service_started
-    restart: unless-stopped
-
-  booking-service:
-    build: ./booking-service
-    container_name: uniride-booking-service
-    ports:
-      - "8083:8083"
-    environment:
-      <<: *service-env
-      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/uniride_booking?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
-    depends_on:
-      mysql:
-        condition: service_healthy
-      eureka-server:
-        condition: service_started
-      rabbitmq:
-        condition: service_healthy
-      notification-service:
-        condition: service_started
-    restart: unless-stopped
-
-  payment-service:
-    build: ./payment-service
-    container_name: uniride-payment-service
-    ports:
-      - "8084:8084"
-    environment:
-      <<: *service-env
-      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/uniride_payment?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
-    depends_on:
-      mysql:
-        condition: service_healthy
-      eureka-server:
-        condition: service_started
-    restart: unless-stopped
+      <<: *base-deps
+    healthcheck:
+      <<: *spring-healthcheck
+      test: ["CMD-SHELL", "curl -fs http://localhost:8081/actuator/health | grep -q '\"status\":\"UP\"' || exit 1"]
 
   notification-service:
+    <<: *spring-service
     build: ./notification-service
+    image: ${DOCKERHUB_USER:-uniride}/uniride-notification-service:${TAG:-latest}
     container_name: uniride-notification-service
     ports:
       - "8085:8085"
@@ -146,16 +156,73 @@ services:
       <<: *service-env
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/uniride_notification?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
     depends_on:
-      mysql:
-        condition: service_healthy
-      eureka-server:
-        condition: service_started
+      <<: *base-deps
       rabbitmq:
         condition: service_healthy
-    restart: unless-stopped
+    healthcheck:
+      <<: *spring-healthcheck
+      test: ["CMD-SHELL", "curl -fs http://localhost:8085/actuator/health | grep -q '\"status\":\"UP\"' || exit 1"]
+
+  ride-service:
+    <<: *spring-service
+    build: ./ride-service
+    image: ${DOCKERHUB_USER:-uniride}/uniride-ride-service:${TAG:-latest}
+    container_name: uniride-ride-service
+    ports:
+      - "8082:8082"
+    environment:
+      <<: *service-env
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/uniride_ride?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    depends_on:
+      <<: *base-deps
+      rabbitmq:
+        condition: service_healthy
+      notification-service:          # declares rideQueue / bookingQueue
+        condition: service_healthy
+    healthcheck:
+      <<: *spring-healthcheck
+      test: ["CMD-SHELL", "curl -fs http://localhost:8082/actuator/health | grep -q '\"status\":\"UP\"' || exit 1"]
+
+  booking-service:
+    <<: *spring-service
+    build: ./booking-service
+    image: ${DOCKERHUB_USER:-uniride}/uniride-booking-service:${TAG:-latest}
+    container_name: uniride-booking-service
+    ports:
+      - "8083:8083"
+    environment:
+      <<: *service-env
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/uniride_booking?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    depends_on:
+      <<: *base-deps
+      rabbitmq:
+        condition: service_healthy
+      notification-service:
+        condition: service_healthy
+    healthcheck:
+      <<: *spring-healthcheck
+      test: ["CMD-SHELL", "curl -fs http://localhost:8083/actuator/health | grep -q '\"status\":\"UP\"' || exit 1"]
+
+  payment-service:
+    <<: *spring-service
+    build: ./payment-service
+    image: ${DOCKERHUB_USER:-uniride}/uniride-payment-service:${TAG:-latest}
+    container_name: uniride-payment-service
+    ports:
+      - "8084:8084"
+    environment:
+      <<: *service-env
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/uniride_payment?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    depends_on:
+      <<: *base-deps
+    healthcheck:
+      <<: *spring-healthcheck
+      test: ["CMD-SHELL", "curl -fs http://localhost:8084/actuator/health | grep -q '\"status\":\"UP\"' || exit 1"]
 
   review-service:
+    <<: *spring-service
     build: ./review-service
+    image: ${DOCKERHUB_USER:-uniride}/uniride-review-service:${TAG:-latest}
     container_name: uniride-review-service
     ports:
       - "8086:8086"
@@ -163,14 +230,15 @@ services:
       <<: *service-env
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/uniride_review?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
     depends_on:
-      mysql:
-        condition: service_healthy
-      eureka-server:
-        condition: service_started
-    restart: unless-stopped
+      <<: *base-deps
+    healthcheck:
+      <<: *spring-healthcheck
+      test: ["CMD-SHELL", "curl -fs http://localhost:8086/actuator/health | grep -q '\"status\":\"UP\"' || exit 1"]
 
   complaint-service:
+    <<: *spring-service
     build: ./complaint-service
+    image: ${DOCKERHUB_USER:-uniride}/uniride-complaint-service:${TAG:-latest}
     container_name: uniride-complaint-service
     ports:
       - "8087:8087"
@@ -178,15 +246,17 @@ services:
       <<: *service-env
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/uniride_complaint?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
     depends_on:
-      mysql:
-        condition: service_healthy
-      eureka-server:
-        condition: service_started
-    restart: unless-stopped
+      <<: *base-deps
+    healthcheck:
+      <<: *spring-healthcheck
+      test: ["CMD-SHELL", "curl -fs http://localhost:8087/actuator/health | grep -q '\"status\":\"UP\"' || exit 1"]
 
   # ---------------- Gateway (single entry point) ----------------
+  # Starts last, so every route is resolvable in Eureka as soon as 8080 answers.
   api-gateway:
+    <<: *spring-service
     build: ./api-gateway
+    image: ${DOCKERHUB_USER:-uniride}/uniride-api-gateway:${TAG:-latest}
     container_name: uniride-api-gateway
     ports:
       - "8080:8080"
@@ -194,9 +264,38 @@ services:
       <<: *service-env
     depends_on:
       eureka-server:
-        condition: service_started
+        condition: service_healthy
       keycloak:
-        condition: service_started
+        condition: service_healthy
+      user-service:
+        condition: service_healthy
+      ride-service:
+        condition: service_healthy
+      booking-service:
+        condition: service_healthy
+      payment-service:
+        condition: service_healthy
+      notification-service:
+        condition: service_healthy
+      review-service:
+        condition: service_healthy
+      complaint-service:
+        condition: service_healthy
+    healthcheck:
+      <<: *spring-healthcheck
+      test: ["CMD-SHELL", "curl -fs http://localhost:8080/actuator/health | grep -q '\"status\":\"UP\"' || exit 1"]
+
+  # ---------------- Frontend ----------------
+  # React app served by nginx, which also forwards /api to the gateway.
+  frontend:
+    build: ./frontend
+    image: ${DOCKERHUB_USER:-uniride}/uniride-frontend:${TAG:-latest}
+    container_name: uniride-frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      api-gateway:
+        condition: service_healthy
     restart: unless-stopped
 
 volumes:
