@@ -24,7 +24,7 @@
       "name": "0 - Keycloak tokens (run one first)",
       "item": [
         {
-          "name": "Token ahmed (admin)",
+          "name": "Token admin (admin)",
           "request": {
             "auth": {
               "type": "noauth"
@@ -48,11 +48,11 @@
                 },
                 {
                   "key": "username",
-                  "value": "ahmed"
+                  "value": "admin"
                 },
                 {
                   "key": "password",
-                  "value": "ahmed123"
+                  "value": "admin123"
                 }
               ]
             },
@@ -86,7 +86,7 @@
           ]
         },
         {
-          "name": "Token amine (user)",
+          "name": "Token chahine (user)",
           "request": {
             "auth": {
               "type": "noauth"
@@ -110,11 +110,11 @@
                 },
                 {
                   "key": "username",
-                  "value": "amine"
+                  "value": "chahine"
                 },
                 {
                   "key": "password",
-                  "value": "amine123"
+                  "value": "chahine123"
                 }
               ]
             },

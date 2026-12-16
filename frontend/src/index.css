@@ -1,0 +1,73 @@
+@import "tailwindcss";
+
+/* Light and dark mode: `dark:` classes (ours and Liquid Glass's) follow the .dark class on <html> (src/lib/theme.tsx). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* "ink" is the text and hairline colour: near-black on the light aurora, white on the night one.
+   Used as text-ink, text-ink/60, bg-ink/10, ring-ink/15… */
+@theme inline {
+  --color-ink: var(--ink);
+}
+
+:root {
+  --ink: #0b1024;
+  font-family: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.dark {
+  --ink: #ffffff;
+}
+
+/*
+ * The backdrop the glass bends and frosts. Liquid glass only looks like glass when there is
+ * something vivid and detailed behind it: saturated colour fields, plus a fine grid whose lines
+ * visibly bend at the rim of every pane. Radial/linear gradients only (the glass does not see
+ * conic gradients, filters or pseudo-elements).
+ */
+/* Day: the same aurora, brighter, on a pale sky, with a darker grid. */
+body {
+  margin: 0;
+  min-height: 100dvh;
+  color: var(--ink);
+  overflow-x: clip;
+  background-color: #eef2ff;
+  background-image:
+    linear-gradient(rgb(15 23 42 / 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(15 23 42 / 0.05) 1px, transparent 1px),
+    radial-gradient(38rem 30rem at 6% 4%, rgb(56 189 248 / 0.75), transparent 68%),
+    radial-gradient(34rem 28rem at 46% 0%, rgb(129 140 248 / 0.5), transparent 70%),
+    radial-gradient(36rem 30rem at 96% 14%, rgb(232 121 249 / 0.6), transparent 68%),
+    radial-gradient(40rem 32rem at 78% 96%, rgb(52 211 153 / 0.6), transparent 70%),
+    radial-gradient(32rem 26rem at 10% 92%, rgb(251 191 36 / 0.55), transparent 70%),
+    radial-gradient(30rem 24rem at 50% 60%, rgb(96 165 250 / 0.3), transparent 70%),
+    linear-gradient(160deg, #e0f2fe 0%, #f5f3ff 50%, #ecfdf5 100%);
+  background-size: 44px 44px, 44px 44px, auto, auto, auto, auto, auto, auto, auto;
+  background-attachment: fixed;
+}
+
+/* Night */
+.dark body {
+  background-color: #070b1a;
+  background-image:
+    linear-gradient(rgb(255 255 255 / 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 255 255 / 0.045) 1px, transparent 1px),
+    radial-gradient(38rem 30rem at 6% 4%, rgb(14 165 233 / 0.85), transparent 68%),
+    radial-gradient(34rem 28rem at 46% 0%, rgb(99 102 241 / 0.55), transparent 70%),
+    radial-gradient(36rem 30rem at 96% 14%, rgb(217 70 239 / 0.7), transparent 68%),
+    radial-gradient(40rem 32rem at 78% 96%, rgb(16 185 129 / 0.65), transparent 70%),
+    radial-gradient(32rem 26rem at 10% 92%, rgb(245 158 11 / 0.55), transparent 70%),
+    radial-gradient(30rem 24rem at 50% 60%, rgb(59 130 246 / 0.35), transparent 70%),
+    linear-gradient(160deg, #0b1230 0%, #120a2a 50%, #05141c 100%);
+  background-size: 44px 44px, 44px 44px, auto, auto, auto, auto, auto, auto, auto;
+  background-attachment: fixed;
+}
+
+::selection {
+  background: rgb(56 189 248 / 0.4);
+}
+
+/* Native datetime picker icon readable on dark glass. */
+.dark input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+  filter: invert(1);
+  opacity: 0.7;
+}
