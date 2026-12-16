@@ -146,5 +146,27 @@ mvn spring-boot:run -Dspring-boot.run.arguments=--server.port=9081
 then call `http://localhost:8080/api/users` several times and read the Gateway logs
 (use `ride-service` instead to observe the default Round Robin).
 
+## Chapitre 5 : API Gateway
+
+`api-gateway` (Spring Cloud Gateway, port **8080**) est le point d'entrée unique de UniRide :
+le client n'appelle plus chaque microservice sur son port, il appelle la passerelle qui route
+la requête vers le bon service.
+
+| Route (prédicat `Path`) | Destination |
+|---------------------------|-------------|
+| `/api/users/**` | `lb://user-service` |
+| `/api/rides/**` | `lb://ride-service` |
+| `/api/bookings/**` | `lb://booking-service` |
+| `/api/payments/**` | `lb://payment-service` |
+| `/api/notifications/**` | `lb://notification-service` |
+| `/api/reviews/**` | `lb://review-service` |
+| `/api/complaints/**` | `lb://complaint-service` |
+
+- `lb://` : l'adresse du service est résolue dans **Eureka**, puis la charge est répartie entre
+  ses instances (Round Robin par défaut, **Random** pour `user-service`, voir `UserLoadBalancerConfig`).
+- Les routes sont déclarées dans `api-gateway/src/main/resources/application.properties`.
+- Routes actives : http://localhost:8080/actuator/gateway/routes
+- Portail Swagger unifié : http://localhost:8080/swagger-ui.html
+
 ## Not included yet (next steps)
 Config Server, Keycloak/JWT, OpenFeign calls between services, Kafka events, DTOs.
