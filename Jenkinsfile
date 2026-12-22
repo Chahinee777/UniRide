@@ -112,7 +112,7 @@ pipeline {
                     sh 'docker build -t "$BACKEND_IMAGE" monolith'
                 }
                 retry(3) {
-                    sh 'docker build -t "$FRONTEND_IMAGE" frontend'
+                    sh 'docker build --build-arg VITE_APP_VERSION="build $BUILD_NUMBER" -t "$FRONTEND_IMAGE" frontend'
                 }
                 retry(3) {
                     sh 'docker push "$BACKEND_IMAGE" && docker push "$FRONTEND_IMAGE"'
