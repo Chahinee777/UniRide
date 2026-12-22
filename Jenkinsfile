@@ -63,14 +63,14 @@ pipeline {
                 withSonarQubeEnv('SonarQube') {
                     dir('monolith') {
                         sh '''
-                            mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
+                            mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:5.9.0.7382:sonar \
                                 -Dsonar.projectKey=uniride-backend -Dsonar.projectName=uniride-backend \
                                 -Dsonar.host.url=$SONAR_HOST_URL -Dsonar.token=$SONAR_AUTH_TOKEN
                         '''
                     }
                     dir('frontend') {
                         sh '''
-                            docker run --rm -u "$(id -u):$(id -g)" -e SONAR_HOST_URL="$SONAR_HOST_URL" -e SONAR_TOKEN="$SONAR_AUTH_TOKEN" \
+                            docker run --rm -u "$(id -u):$(id -g)" -e SONAR_USER_HOME=/tmp/.sonar -e SONAR_HOST_URL -e SONAR_TOKEN="$SONAR_AUTH_TOKEN" \
                                 -v "$PWD":/usr/src sonarsource/sonar-scanner-cli \
                                 -Dsonar.projectKey=uniride-frontend -Dsonar.projectName=uniride-frontend \
                                 -Dsonar.sources=src -Dsonar.exclusions='src/components/liquid-glass/**,**/*.test.ts' \
@@ -94,7 +94,11 @@ pipeline {
                             if (!answer.contains('"projectStatus":{"status":"OK"')) {
                                 unstable("Quality gate not passed: ${project}")
                             }
+                            // Keep the figures and the open issues with the build
+                            sh "curl -s -u \"\$SONAR_AUTH_TOKEN:\" \"\$SONAR_HOST_URL/api/measures/component?component=${project}&metricKeys=bugs,vulnerabilities,security_hotspots,code_smells,coverage,duplicated_lines_density,ncloc\" | tee sonar-${project}-measures.json"
+                            sh "curl -s -u \"\$SONAR_AUTH_TOKEN:\" \"\$SONAR_HOST_URL/api/issues/search?componentKeys=${project}&resolved=false&ps=500\" -o sonar-${project}-issues.json"
                         }
+                        archiveArtifacts artifacts: 'sonar-*.json'
                     }
                 }
             }
