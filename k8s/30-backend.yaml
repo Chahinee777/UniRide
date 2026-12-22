@@ -1,0 +1,73 @@
+---
+# Named "api-gateway" because the frontend's nginx forwards /api to http://api-gateway:8080
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-gateway
+  namespace: uniride
+spec:
+  type: NodePort
+  selector:
+    app: backend
+  ports:
+    - port: 8080
+      nodePort: 30080   # read by Prometheus, which runs outside the cluster
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: uniride
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: backend
+  template:
+    metadata:
+      labels:
+        app: backend
+    spec:
+      initContainers:
+        - name: wait-for-mysql
+          image: chahine777/uniride-backend:1.0
+          command: [bash, -c, 'until (exec 3<>/dev/tcp/mysql/3306) 2>/dev/null; do echo "waiting for MySQL"; sleep 3; done']
+      containers:
+        - name: backend
+          image: chahine777/uniride-backend:1.0
+          ports:
+            - containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: backend-config
+          env:
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: uniride-secrets
+                  key: DB_PASSWORD
+          # Generous limits: the course VM sometimes freezes for a minute or two
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8080
+            periodSeconds: 5
+            timeoutSeconds: 10
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8080
+            timeoutSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8080
+            periodSeconds: 20
+            timeoutSeconds: 10
+            failureThreshold: 6
+          resources:
+            requests:
+              memory: 350Mi
+            limits:
+              memory: 512Mi
