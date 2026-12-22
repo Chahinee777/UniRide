@@ -1,0 +1,24 @@
+---
+# Demo passwords only: a real deployment would not keep them in Git.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: uniride-secrets
+  namespace: uniride
+type: Opaque
+stringData:
+  DB_PASSWORD: root
+  KEYCLOAK_ADMIN_PASSWORD: admin
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: backend-config
+  namespace: uniride
+data:
+  SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/uniride_monolith?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+  SPRING_DATASOURCE_USERNAME: root
+  # Tokens carry the address used by the browser; the signing keys are fetched inside the cluster
+  SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUERURI: http://localhost:8180/realms/UniRide
+  SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWKSETURI: http://keycloak:8080/realms/UniRide/protocol/openid-connect/certs
+  JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75.0
