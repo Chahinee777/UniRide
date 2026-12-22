@@ -76,6 +76,7 @@ export function LoginPage() {
               <p className="mt-1 font-mono text-xs text-ink/60">chahine / chahine123</p>
             </div>
           </div>
+          <p className="mt-6 text-center text-xs text-ink/50">Version {import.meta.env.VITE_APP_VERSION ?? 'dev'}</p>
         </Glass>
       </div>
     </div>

@@ -12,6 +12,8 @@ ARG VITE_KEYCLOAK_CLIENT_ID=uniride-frontend
 ARG VITE_ROLE_CLIENT_ID=uniride-service
 # Empty: the app calls /api on its own origin and nginx forwards it to the gateway (no CORS needed).
 ARG VITE_API_URL=
+# Shown on the sign-in page; Jenkins passes its build number.
+ARG VITE_APP_VERSION=dev
 RUN npm run build
 
 # ---- Runtime stage: nginx serves the static files and proxies /api ----
