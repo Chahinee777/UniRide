@@ -72,7 +72,7 @@ export function DashboardPage() {
             className="flex w-full max-w-md items-center gap-2"
             onSubmit={(e) => {
               e.preventDefault()
-              navigate(`/rides${where ? `?q=${encodeURIComponent(where)}` : ''}`)
+              void navigate(`/rides${where ? `?q=${encodeURIComponent(where)}` : ''}`)
             }}
           >
             <GlassInput size="lg" className="flex-1" placeholder="Campus, city, neighbourhood…" value={where} onValueChange={(v) => setWhere(v)} start={<MapPin />} aria-label="Destination" />

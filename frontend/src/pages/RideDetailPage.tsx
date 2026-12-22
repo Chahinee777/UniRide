@@ -190,7 +190,7 @@ export function RideDetailPage() {
           try {
             await api.rides.remove(ride.id!)
             toast.success(`Ride #${ride.id} deleted`)
-            navigate('/rides')
+            void navigate('/rides')
           } catch (e) {
             toast.error(e instanceof Error ? e.message : String(e))
           }

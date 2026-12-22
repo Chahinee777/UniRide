@@ -70,8 +70,9 @@ pipeline {
                     }
                     dir('frontend') {
                         sh '''
-                            docker run --rm -u "$(id -u):$(id -g)" -e SONAR_USER_HOME=/tmp/.sonar -e SONAR_HOST_URL -e SONAR_TOKEN="$SONAR_AUTH_TOKEN" \
+                            docker run --rm -u "$(id -u):$(id -g)" -e SONAR_USER_HOME=/tmp/sonar-home -e SONAR_HOST_URL -e SONAR_TOKEN="$SONAR_AUTH_TOKEN" \
                                 -v "$PWD":/usr/src sonarsource/sonar-scanner-cli \
+                                -Dsonar.working.directory=/tmp/sonar-work \
                                 -Dsonar.projectKey=uniride-frontend -Dsonar.projectName=uniride-frontend \
                                 -Dsonar.sources=src -Dsonar.exclusions='src/components/liquid-glass/**,**/*.test.ts' \
                                 -Dsonar.tests=src -Dsonar.test.inclusions='**/*.test.ts' \

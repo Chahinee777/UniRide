@@ -92,7 +92,7 @@ export async function getToken(): Promise<string | undefined> {
   try {
     await keycloak.updateToken(30)
   } catch {
-    keycloak.login()
+    void keycloak.login()
   }
   return keycloak.token
 }
