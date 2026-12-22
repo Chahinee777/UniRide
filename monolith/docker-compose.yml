@@ -1,0 +1,96 @@
+# UniRide monolith: MySQL + Keycloak + one Spring Boot application (no Eureka, Gateway or RabbitMQ).
+#   cd monolith
+#   docker compose up -d --build                       backend only
+#   docker compose --profile frontend up -d --build    backend + React app on http://localhost:3000
+#   docker compose --profile frontend down             (add -v to also delete this version's MySQL data)
+#
+# It uses the same ports as the microservices version (8080, 8180, 3000): run one version at a time.
+# Its data is separate: own project name, own volume, and MySQL on host port 3308.
+name: uniride-monolith
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: uniride-monolith-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-root}
+    ports:
+      - "3308:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      # 127.0.0.1 (TCP) so the check fails during the init phase, when MySQL only listens on its socket
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+    restart: unless-stopped
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    container_name: uniride-monolith-keycloak
+    command: start-dev --import-realm
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      KC_HEALTH_ENABLED: "true"
+    ports:
+      - "8180:8080"
+    volumes:
+      - ../keycloak/realm-export.json:/opt/keycloak/data/import/realm-export.json:ro
+    healthcheck:
+      # The Keycloak image has no curl: plain HTTP request on the management port (9000) with bash
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    restart: unless-stopped
+
+  backend:
+    build: .
+    image: uniride-monolith-backend
+    container_name: uniride-monolith-backend
+    mem_limit: ${SERVICE_MEM_LIMIT:-512m}
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/uniride_monolith?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-root}
+      # Tokens carry the public URL as issuer; the signing keys are fetched inside the Docker network
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUERURI: http://localhost:8180/realms/UniRide
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWKSETURI: http://keycloak:8080/realms/UniRide/protocol/openid-connect/certs
+      JAVA_TOOL_OPTIONS: ${JVM_OPTS:--XX:MaxRAMPercentage=75.0}
+    networks:
+      default:
+        aliases:
+          - api-gateway   # the frontend's nginx forwards /api to http://api-gateway:8080
+    depends_on:
+      mysql:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:8080/actuator/health | grep -q '\"status\":\"UP\"' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 40s
+    restart: unless-stopped
+
+  frontend:
+    profiles: [frontend]
+    build: ../frontend
+    image: uniride-monolith-frontend
+    container_name: uniride-monolith-frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  mysql-data:
