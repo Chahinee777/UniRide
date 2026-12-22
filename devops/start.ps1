@@ -1,0 +1,45 @@
+# Starts the VM and every tool, then opens the tunnel to the app. Keep the window open during the demo.
+#   powershell -ExecutionPolicy Bypass -File devops\start.ps1 -Key <path of the Vagrant private_key>
+param(
+    [string]$Key = $env:UNIRIDE_SSH_KEY,
+    [string]$VmName = 'uniride-devops',
+    [string]$VmAddress = '192.168.34.10'
+)
+$ssh = @('-i', "`"$Key`"", '-o', 'IdentitiesOnly=yes', '-o', 'StrictHostKeyChecking=accept-new', '-o', 'ServerAliveInterval=15', '-o', 'ConnectTimeout=5')
+
+function Test-Port([string]$Address, [int]$Port) {
+    $client = New-Object Net.Sockets.TcpClient
+    try { return $client.ConnectAsync($Address, $Port).Wait(2000) } catch { return $false } finally { $client.Close() }
+}
+
+if (-not (Test-Port $VmAddress 22)) {
+    Write-Host "Starting the VM (Windows asks for administrator rights)..."
+    Start-Process powershell -Verb RunAs -Wait -ArgumentList "-NoProfile -Command Start-VM -Name '$VmName'"
+    for ($i = 0; $i -lt 60 -and -not (Test-Port $VmAddress 22); $i++) { Start-Sleep 3 }
+    if (-not (Test-Port $VmAddress 22)) { Write-Host "The VM does not answer. Check it in Hyper-V Manager."; exit 1 }
+}
+
+# The script is sent as base64, so Windows line endings cannot break it
+$script = (Get-Content -Raw "$PSScriptRoot\start.sh") -replace "`r", ''
+$b64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($script))
+& ssh -n @ssh "vagrant@$VmAddress" "echo $b64 | base64 -d | bash"
+if ($LASTEXITCODE -ne 0) { Write-Host "Something did not start: read the messages above, then run this again."; exit 1 }
+
+Write-Host ""
+Write-Host "App        http://localhost:3000"
+Write-Host "Jenkins    http://${VmAddress}:8080"
+Write-Host "SonarQube  http://${VmAddress}:9000"
+Write-Host "Prometheus http://${VmAddress}:9090/targets"
+Write-Host "Grafana    http://${VmAddress}:3000"
+Write-Host ""
+
+if (Test-Port 'localhost' 3000) {
+    Write-Host "Port 3000 is already in use on this PC: a tunnel to the app is probably open already."
+    exit 0
+}
+Write-Host "Tunnel to the app is open. Keep this window open (Ctrl+C closes it)."
+while ($true) {
+    & ssh -N @ssh -o ExitOnForwardFailure=yes -L 3000:192.168.58.2:30300 -L 8180:192.168.58.2:30180 "vagrant@$VmAddress"
+    Write-Host "Tunnel lost, trying again..."
+    Start-Sleep 5
+}
