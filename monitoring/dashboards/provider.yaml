@@ -1,0 +1,8 @@
+# Grafana loads every .json file of this folder at startup
+apiVersion: 1
+providers:
+  - name: uniride
+    folder: UniRide
+    type: file
+    options:
+      path: /etc/grafana/provisioning/dashboards

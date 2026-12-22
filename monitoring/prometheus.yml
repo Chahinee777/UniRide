@@ -1,0 +1,21 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ['localhost:9090']
+        labels:
+          app: prometheus
+
+  - job_name: jenkins
+    metrics_path: /prometheus/
+    static_configs:
+      - targets: ['192.168.33.10:8080']
+
+  # UniRide backend: NodePort of the "uniride" Minikube cluster (see k8s/30-backend.yaml)
+  - job_name: uniride-backend
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ['192.168.58.2:30080']

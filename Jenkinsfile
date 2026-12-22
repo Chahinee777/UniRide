@@ -4,7 +4,7 @@ pipeline {
     agent any
 
     parameters {
-        booleanParam(name: 'RUN_SONAR', defaultValue: false, description: 'SonarQube analysis (needs the sonarqube container; untick DEPLOY and stop Minikube first, for memory)')
+        booleanParam(name: 'RUN_SONAR', defaultValue: false, description: 'SonarQube analysis (needs the sonarqube container)')
         booleanParam(name: 'DEPLOY', defaultValue: true, description: 'Build and push the Docker images, then deploy to Kubernetes (needs Minikube)')
     }
 
