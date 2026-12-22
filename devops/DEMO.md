@@ -63,3 +63,4 @@
 - **The app does not open:** check that the `start.ps1` window is still open, or run it again. It is safe to repeat.
 - **A build is red:** open the red stage in Jenkins. If a download failed, start the build again.
 - **SonarQube is slow to open:** it needs about a minute after a start.
+- **A build is slow:** memory is tight while a build with both boxes runs. Start one build at a time, and nothing else heavy in the VM.

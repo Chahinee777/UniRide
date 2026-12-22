@@ -12,23 +12,29 @@ echo "== SonarQube, Prometheus, Grafana"
 SONAR=$(docker ps -aq --filter ancestor=sonarqube | head -1)
 docker start $SONAR prometheus grafana >/dev/null
 
-echo "== Waiting for the app"
-for app in mysql keycloak backend frontend; do
-    kubectl --context uniride rollout status "deployment/$app" -n uniride --timeout=600s
-done
-
-echo "== Waiting for SonarQube"
-for _ in $(seq 1 60); do
-    curl -s -m 3 http://localhost:9000/api/system/status | grep -q '"UP"' && break
-    sleep 3
-done
-
-check() { printf '%-12s %s\n' "$1" "$(curl -s -o /dev/null -m 10 -w '%{http_code}' "$2" || true)"; }
-echo "== Checks (200 = OK)"
-check App http://192.168.58.2:30300
+# Kubernetes can still show the state from before a restart, so ask each tool directly
+FAILED=0
+check() {
+    local code
+    for _ in $(seq 1 100); do
+        code=$(curl -s -L -o /dev/null -m 5 -w "%{http_code}" "$2" || true)
+        [ "$code" = 200 ] && break
+        sleep 3
+    done
+    printf "%-12s %s\n" "$1" "$code"
+    [ "$code" = 200 ] || FAILED=1
+}
+echo "== Waiting until each tool answers (200 = OK)"
 check Keycloak http://192.168.58.2:30180/realms/UniRide
 check Backend http://192.168.58.2:30080/actuator/health
+check App http://192.168.58.2:30300
 check Jenkins http://localhost:8080/login
+# SonarQube answers 200 while it is still starting: wait for "UP"
+for _ in $(seq 1 100); do
+    curl -s -m 5 http://localhost:9000/api/system/status | grep -q '"UP"' && break
+    sleep 3
+done
 check SonarQube http://localhost:9000
 check Prometheus http://localhost:9090/-/ready
 check Grafana http://localhost:3000/login
+exit $FAILED
