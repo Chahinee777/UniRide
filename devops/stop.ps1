@@ -3,5 +3,5 @@ param(
     [string]$Key = $env:UNIRIDE_SSH_KEY,
     [string]$VmAddress = '192.168.34.10'
 )
-& ssh -n -i "`"$Key`"" -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new "vagrant@$VmAddress" "minikube stop -p uniride; sudo poweroff"
+& ssh -n -i "`"$Key`"" -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new "vagrant@$VmAddress" "minikube stop -p uniride; minikube stop -p minikube; sudo poweroff"
 Write-Host "The VM is shutting down."

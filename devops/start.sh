@@ -5,6 +5,12 @@ set -euo pipefail
 
 sudo chmod 666 /var/run/docker.sock   # lets Jenkins and this user call Docker
 
+# Only one cluster at a time fits in the memory of the VM
+if [ "$(docker inspect -f '{{.State.Running}}' minikube 2>/dev/null)" = true ]; then
+    echo "== Stopping the other cluster (autoloc)"
+    minikube stop -p minikube | tail -1
+fi
+
 echo "== Minikube (1 to 3 minutes)"
 minikube start -p uniride 2>&1 | tail -1
 

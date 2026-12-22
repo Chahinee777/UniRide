@@ -3,8 +3,12 @@
 param(
     [string]$Key = $env:UNIRIDE_SSH_KEY,
     [string]$VmName = 'uniride-devops',
-    [string]$VmAddress = '192.168.34.10'
+    [string]$VmAddress = '192.168.34.10',
+    [string]$Script = "$PSScriptRoot\start.sh",
+    [string]$App = 'http://localhost:3000',
+    [string[]]$Tunnels = @('3000:192.168.58.2:30300', '8180:192.168.58.2:30180')
 )
+$port = [int]($Tunnels[0] -split ':')[0]
 $ssh = @('-i', "`"$Key`"", '-o', 'IdentitiesOnly=yes', '-o', 'StrictHostKeyChecking=accept-new', '-o', 'ServerAliveInterval=15', '-o', 'ConnectTimeout=5')
 
 function Test-Port([string]$Address, [int]$Port) {
@@ -37,26 +41,27 @@ if (-not (Test-Port $VmAddress 22)) {
 }
 
 # The script is sent as base64, so Windows line endings cannot break it
-$script = (Get-Content -Raw "$PSScriptRoot\start.sh") -replace "`r", ''
-$b64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($script))
+$text = (Get-Content -Raw $Script) -replace "`r", ''
+$b64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($text))
 & ssh -n @ssh "vagrant@$VmAddress" "echo $b64 | base64 -d | bash"
 if ($LASTEXITCODE -ne 0) { Write-Host "Something did not start: read the messages above, then run this again."; exit 1 }
 
 Write-Host ""
-Write-Host "App        http://localhost:3000"
+Write-Host "App        $App"
 Write-Host "Jenkins    http://${VmAddress}:8080"
 Write-Host "SonarQube  http://${VmAddress}:9000"
 Write-Host "Prometheus http://${VmAddress}:9090/targets"
 Write-Host "Grafana    http://${VmAddress}:3000"
 Write-Host ""
 
-if (Test-Port 'localhost' 3000) {
-    Write-Host "Port 3000 is already in use on this PC: a tunnel to the app is probably open already."
+if (Test-Port 'localhost' $port) {
+    Write-Host "Port $port is already in use on this PC: a tunnel to the app is probably open already."
     exit 0
 }
 Write-Host "Tunnel to the app is open. Keep this window open (Ctrl+C closes it)."
+$forwards = $Tunnels | ForEach-Object { '-L'; $_ }
 while ($true) {
-    & ssh -N @ssh -o ExitOnForwardFailure=yes -L 3000:192.168.58.2:30300 -L 8180:192.168.58.2:30180 "vagrant@$VmAddress"
+    & ssh -N @ssh -o ExitOnForwardFailure=yes @forwards "vagrant@$VmAddress"
     Write-Host "Tunnel lost, trying again..."
     Start-Sleep 5
 }
