@@ -227,5 +227,10 @@ and calls every CRUD endpoint through the Gateway.
 
 Details in [frontend/README.md](frontend/README.md).
 
+## DevOps chain (Jenkins, SonarQube, Docker Hub, Kubernetes, Prometheus, Grafana)
+
+The pipeline builds the single-application backend in `monolith/` and the frontend, then deploys them to Minikube.
+See [devops/README.md](devops/README.md), and [devops/DEMO.md](devops/DEMO.md) for the demo script.
+
 ## Not included yet (next steps)
 Config Server, OpenFeign calls between services, DTOs.
