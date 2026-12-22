@@ -13,8 +13,25 @@ function Test-Port([string]$Address, [int]$Port) {
 }
 
 if (-not (Test-Port $VmAddress 22)) {
+    # The VM takes 6 GB at once: Windows refuses to start it with less
+    while ($true) {
+        $free = (Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1MB
+        if ($free -ge 6.3) { break }
+        Write-Host ("Not enough free memory: {0:N1} GB, the VM needs 6.3 GB. Close your browsers and Docker Desktop. Checking again in 5 seconds..." -f $free)
+        Start-Sleep 5
+    }
     Write-Host "Starting the VM (Windows asks for administrator rights)..."
-    Start-Process powershell -Verb RunAs -Wait -ArgumentList "-NoProfile -Command Start-VM -Name '$VmName'"
+    $log = "$env:TEMP\uniride-start-vm.log"
+    Remove-Item $log -ErrorAction SilentlyContinue
+    $command = "try { Start-VM -Name '$VmName' -ErrorAction Stop; 'OK' | Out-File '$log' } catch { $" + "_ | Out-File '$log' }"
+    try {
+        Start-Process powershell -Verb RunAs -Wait -ArgumentList "-NoProfile -Command $command" -ErrorAction Stop
+    } catch {
+        Write-Host "The administrator prompt was refused or closed. Run this again and click Yes."
+        exit 1
+    }
+    $answer = if (Test-Path $log) { (Get-Content $log -Raw).Trim() } else { "no answer" }
+    if ($answer -ne "OK") { Write-Host "Windows could not start the VM: $answer"; exit 1 }
     for ($i = 0; $i -lt 60 -and -not (Test-Port $VmAddress 22); $i++) { Start-Sleep 3 }
     if (-not (Test-Port $VmAddress 22)) { Write-Host "The VM does not answer. Check it in Hyper-V Manager."; exit 1 }
 }
