@@ -42,3 +42,7 @@ Needs JDK 17+, MySQL on `localhost:3306` (XAMPP/WAMP, `root` without password) a
 
 ## Tests
 `mvn test` checks CRUD, roles and notifications for all 7 modules. It needs neither MySQL nor Keycloak.
+The coverage report is written to `target/site/jacoco/index.html`.
+
+## Metrics
+Prometheus reads http://localhost:8080/actuator/prometheus (no token needed).
