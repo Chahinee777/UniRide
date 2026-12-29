@@ -1,83 +1,135 @@
-import { Car, CreditCard, LogIn, ShieldCheck, Star } from 'lucide-react'
-import { GlassButton } from '@/components/liquid-glass'
+import { useEffect, useRef, useState } from 'react'
+import { ArrowLeft, ArrowRight, Car, LogIn, MapPin, ShieldCheck, Star, Users, Wallet } from 'lucide-react'
+import { Carousel } from '@/components/login/carousel'
 import { Logo } from '@/components/app/Layout'
-import { Glass, IconChip } from '@/components/app/ui'
 import { useAuth } from '@/lib/auth'
 import { ThemeToggle } from '@/lib/theme'
+import '@/components/login/login.css'
 
-const FEATURES = [
-  { icon: <Car />, color: 'sky' as const, title: 'Find a ride', text: 'Trips to campus offered by other students.' },
-  { icon: <CreditCard />, color: 'emerald' as const, title: 'Share the cost', text: 'Pay per seat, by card, cash or wallet.' },
-  { icon: <Star />, color: 'amber' as const, title: 'Rate drivers', text: 'Reviews keep every ride friendly.' },
+/** The cars (public/cars/<id>.webp and <id>-blur.webp) and the UniRide colour of the page behind each. */
+const CARS = [
+  { id: 'golf', name: 'Volkswagen Golf R', color: '#0284c7' },
+  { id: 'bmw', name: 'BMW sedan', color: '#c026d3' },
+  { id: 'cla', name: 'Mercedes CLA', color: '#4f46e5' },
 ]
+// Twice around, so that a car leaving on one side never has to jump to the other while visible.
+const ROW = [...CARS, ...CARS]
+
+const INFO = [
+  { icon: <MapPin />, label: 'Find a ride', value: 'Trips to campus' },
+  { icon: <Users />, label: 'Share the cost', value: 'Pay per seat' },
+  { icon: <Wallet />, label: 'Pay your way', value: 'Card, cash, wallet' },
+  { icon: <Star />, label: 'Rate drivers', value: 'After every ride' },
+  { icon: <ShieldCheck />, label: 'Demo admin', value: 'admin / admin123', code: true },
+  { icon: <Car />, label: 'Demo user', value: 'chahine / chahine123', code: true },
+]
+
+const VERSION: string | undefined = import.meta.env.VITE_APP_VERSION
 
 export function LoginPage() {
   const { login, error } = useAuth()
-  return (
-    <div className="relative flex min-h-dvh items-center justify-center p-6">
-      <ThemeToggle className="absolute top-5 right-5" />
-      <div className="grid w-full max-w-5xl items-center gap-10 lg:grid-cols-2">
-        <div className="hidden lg:block">
-          <div className="flex items-center gap-3">
-            <Logo />
-            <span className="text-2xl font-bold tracking-tight text-ink">UniRide</span>
-          </div>
-          <h1 className="mt-8 text-5xl leading-[1.05] font-extrabold tracking-tight text-ink">
-            Your ride to campus,{' '}
-            <span className="bg-gradient-to-r from-sky-600 via-fuchsia-600 to-amber-500 dark:from-sky-300 dark:via-fuchsia-300 dark:to-amber-200 bg-clip-text text-transparent">shared.</span>
-          </h1>
-          <p className="mt-4 max-w-md text-lg text-ink/65">University carpooling: book a seat, split the cost, and get there together.</p>
-          <ul className="mt-10 flex flex-col gap-3">
-            {FEATURES.map((f) => (
-              <li key={f.title}>
-                <Glass className="flex items-center gap-4 rounded-3xl p-4">
-                  <IconChip color={f.color}>{f.icon}</IconChip>
-                  <div>
-                    <p className="font-semibold text-ink">{f.title}</p>
-                    <p className="text-sm text-ink/60">{f.text}</p>
-                  </div>
-                </Glass>
-              </li>
-            ))}
-          </ul>
-        </div>
+  const root = useRef<HTMLElement>(null)
+  const carousel = useRef<Carousel | null>(null)
+  const [loaded, setLoaded] = useState(false)
+  const [announced, setAnnounced] = useState('')
 
-        <Glass strong className="mx-auto w-full max-w-md rounded-[36px] p-8 md:p-10">
-          <div className="flex flex-col items-center text-center">
-            <div className="lg:hidden">
-              <Logo />
-            </div>
-            <h2 className="mt-4 text-3xl font-bold tracking-tight text-ink lg:mt-0">Welcome back</h2>
-            <p className="mt-2 text-ink/60">Sign in with your university account.</p>
-          </div>
-          {error ? (
-            <p role="alert" className="mt-8 rounded-2xl bg-rose-500/15 px-4 py-3 text-sm text-rose-800 dark:text-rose-100 ring-1 ring-inset ring-rose-300/25">
-              {error} Start it with <code className="rounded bg-ink/10 px-1">docker compose up -d keycloak</code>.
-            </p>
-          ) : (
-            <GlassButton size="xl" material="tinted" className="mt-8 w-full bg-sky-500 text-white" icon={<LogIn className="size-5" />} onClick={login}>
-              Sign in with Keycloak
-            </GlassButton>
-          )}
-          <div className="mt-8 flex items-center gap-2 text-xs font-semibold tracking-wider text-ink/40 uppercase">
-            <span className="h-px flex-1 bg-ink/10" /> Demo accounts <span className="h-px flex-1 bg-ink/10" />
-          </div>
-          <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
-            <div className="rounded-2xl bg-ink/6 p-3 ring-1 ring-inset ring-ink/10">
-              <p className="flex items-center gap-1.5 font-semibold text-ink">
-                <ShieldCheck className="size-4 text-fuchsia-600 dark:text-fuchsia-300" /> Admin
-              </p>
-              <p className="mt-1 font-mono text-xs text-ink/60">admin / admin123</p>
-            </div>
-            <div className="rounded-2xl bg-ink/6 p-3 ring-1 ring-inset ring-ink/10">
-              <p className="flex items-center gap-1.5 font-semibold text-ink">
-                <Car className="size-4 text-sky-600 dark:text-sky-300" /> User
-              </p>
-              <p className="mt-1 font-mono text-xs text-ink/60">chahine / chahine123</p>
-            </div>
-          </div>
-        </Glass>
+  useEffect(() => {
+    const el = root.current!
+    const c = new Carousel(el, {
+      colors: CARS.map((car) => car.color),
+      onSettle: (i, byVisitor) => byVisitor && setAnnounced(CARS[i].name),
+    })
+    carousel.current = c
+    let gone = false
+    const images = [...el.querySelectorAll<HTMLImageElement>('[data-car] img')]
+    // A picture that fails to load must not keep the others hidden.
+    void Promise.allSettled(images.map((img) => img.decode())).then(() => {
+      if (gone) return
+      setLoaded(true)
+      c.start()
+    })
+    return () => {
+      gone = true
+      c.destroy()
+    }
+  }, [])
+
+  return (
+    <main ref={root} className="login" aria-label="Sign in to UniRide">
+      <div className="login-rooms" aria-hidden>
+        {CARS.map((car) => (
+          <div key={car.id} data-room className="login-room" />
+        ))}
+        <div className="login-dots" />
       </div>
-    </div>
+
+      <h1 className="login-word">
+        <span className="sr-only">UniRide carpool: your ride to campus, shared</span>
+        <span aria-hidden data-part="word">CARPOOL</span>
+      </h1>
+
+      <div className="login-cars" data-loaded={loaded || undefined} aria-hidden>
+        {ROW.map((car, i) => (
+          <div key={i} data-car className="login-car">
+            <img src={`/cars/${car.id}-blur.webp`} alt="" draggable={false} />
+            <img src={`/cars/${car.id}.webp`} alt="" draggable={false} />
+          </div>
+        ))}
+      </div>
+
+      <div data-part="surface" className="login-surface" aria-hidden />
+
+      <header className="login-nav">
+        <div className="login-brand">
+          <Logo />
+          <span>UniRide</span>
+        </div>
+        {/* The top of the page is always a deep colour, so the switch keeps its dark look. */}
+        <div className="dark">
+          <ThemeToggle />
+        </div>
+      </header>
+
+      <button type="button" className="login-arrow" data-side="left" aria-label="Previous car" onClick={() => carousel.current?.step(-1)}>
+        <ArrowLeft />
+      </button>
+      <button type="button" className="login-arrow" data-side="right" aria-label="Next car" onClick={() => carousel.current?.step(1)}>
+        <ArrowRight />
+      </button>
+
+      <section data-part="panel" className="login-panel" aria-labelledby="login-title">
+        <div className="login-head">
+          <div>
+            <h2 id="login-title">Your ride to campus, shared.</h2>
+            <p>Sign in with your university account.{VERSION && ` Version ${VERSION}.`}</p>
+          </div>
+          {!error && (
+            <button type="button" className="login-cta" onClick={login}>
+              <LogIn /> Sign in with Keycloak
+            </button>
+          )}
+        </div>
+        {error && (
+          <p role="alert" className="login-error">
+            {error} Start it with <code>docker compose up -d keycloak</code>, then reload this page.
+          </p>
+        )}
+        <ul>
+          {INFO.map((item) => (
+            <li key={item.label}>
+              {item.icon}
+              <div>
+                <p>{item.label}</p>
+                <p data-code={item.code}>{item.value}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <p className="sr-only" aria-live="polite">
+        {announced}
+      </p>
+    </main>
   )
 }

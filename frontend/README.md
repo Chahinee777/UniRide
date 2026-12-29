@@ -43,6 +43,7 @@ Sign in with `admin / admin123` (admin, full CRUD) or `chahine / chahine123` (us
 
 ## Pages
 
+- **Sign-in**: a carousel of cars behind the Keycloak button (`src/pages/LoginPage.tsx`, `src/components/login/`). To change a car, replace `public/cars/<id>.webp` and `<id>-blur.webp` (1800 x 900 frame, car about 1400 wide and centred, tyres on y = 800; the blurred copy is 600 wide) and edit the `CARS` list.
 - **Dashboard**: counts from the 7 services, next departures, latest notifications.
 - **Rides**: cards with search and status filter, book a seat, offer a ride; **ride detail** with its bookings and reviews.
 - **Bookings, Payments, Reviews, Complaints, Notifications, Users**: table with search, create/edit dialog, delete confirmation. Id fields are selects filled from the related service.
@@ -57,6 +58,7 @@ Optional `.env.local` (see `.env.example`): `VITE_KEYCLOAK_URL`, `VITE_KEYCLOAK_
 
 | Light | Dark |
 |---|---|
+| ![Sign-in, light](docs/screenshots/light-login.png) | ![Sign-in, dark](docs/screenshots/dark-login.png) |
 | ![Dashboard, light](docs/screenshots/light-dashboard.png) | ![Dashboard, dark](docs/screenshots/dark-dashboard.png) |
 | ![Bookings, light](docs/screenshots/light-bookings.png) | ![Rides, dark](docs/screenshots/dark-rides.png) |
 
