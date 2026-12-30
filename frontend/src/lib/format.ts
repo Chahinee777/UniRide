@@ -5,6 +5,13 @@ export function formatDateTime(value?: string | null): string {
   return d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 }
 
+/** Without the year, for the lines of a list: "Jan 4, 6:45 AM". */
+export function formatShortDateTime(value: string): string {
+  const d = new Date(value)
+  if (Number.isNaN(d.getTime())) return value
+  return d.toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
+}
+
 export function formatMoney(value?: number | string | null): string {
   if (value === null || value === undefined || value === '') return '—'
   const n = Number(value)

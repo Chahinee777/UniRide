@@ -5,13 +5,13 @@ import { GlassInput } from '@/components/liquid-glass/glass-input'
 import { toast } from '@/components/liquid-glass/glass-toast'
 import { ConfirmDelete } from '@/components/app/ConfirmDelete'
 import { RESOURCE_LOOK } from '@/components/app/icons'
-import { RecordDialog, type RefLists } from '@/components/app/RecordDialog'
+import { RecordDialog } from '@/components/app/RecordDialog'
 import { EmptyState, ErrorBanner, Glass, IconChip, PageHeader, ReadOnlyNote, Spinner, Stars, StatusPill } from '@/components/app/ui'
 import { api } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { formatDateTime, formatMoney, humanize } from '@/lib/format'
 import { useList } from '@/lib/hooks'
-import { RESOURCES, recordLabel, type Field } from '@/lib/resources'
+import { RESOURCES, recordLabel, type Field, type RefLists } from '@/lib/resources'
 import { useRefs } from '@/lib/useRefs'
 import type { EntityMap, ResourceKey } from '@/lib/types'
 
@@ -36,7 +36,7 @@ function renderCell(f: Field, row: Row, refs: RefLists) {
       const hit = list.find((r) => r.id === v)
       return hit ? (
         <span className="text-ink">
-          {recordLabel(f.ref!, hit as never)} <span className="text-ink/40">#{String(v)}</span>
+          {recordLabel(f.ref!, hit as never, refs)} <span className="text-ink/40">#{String(v)}</span>
         </span>
       ) : (
         <span className="text-ink/70">#{String(v)}</span>
@@ -56,10 +56,11 @@ export function ResourcePage({ resource }: { resource: ResourceKey }) {
   const look = RESOURCE_LOOK[resource]
   const { isAdmin } = useAuth()
   const { data, loading, error, reload } = useList(resource)
-  const refs = useRefs(def)
   const [query, setQuery] = useState('')
   const [editing, setEditing] = useState<Row | null>(null)
   const [formOpen, setFormOpen] = useState(false)
+  // The booking form also needs the bookings themselves, to show the seats left on each ride.
+  const refs = useRefs(def, resource === 'bookings' ? ['bookings'] : [], formOpen)
   const [deleting, setDeleting] = useState<Row | null>(null)
 
   // The first enum among status/role/type becomes a filter bar with counts.

@@ -36,12 +36,12 @@ export function RidesPage() {
   const { isAdmin } = useAuth()
   const [params] = useSearchParams()
   const { data: rides, loading, error, reload } = useList('rides')
-  const refs = useRefs(RESOURCES.bookings, ['users'])
-  const me = useMe(refs.users)
   const [query, setQuery] = useState(params.get('q') ?? '')
   const [filter, setFilter] = useState<Filter>('OPEN')
   const [rideForm, setRideForm] = useState<{ open: boolean; ride: Ride | null }>({ open: false, ride: null })
   const [booking, setBooking] = useState<{ open: boolean; preset?: Record<string, unknown> }>({ open: false })
+  const refs = useRefs(RESOURCES.bookings, ['bookings'], rideForm.open || booking.open)
+  const me = useMe(refs.users ?? undefined)
 
   const drivers = useMemo(() => new Map((refs.users ?? []).map((u) => [u.id, u])), [refs.users])
 
@@ -146,7 +146,7 @@ export function RidesPage() {
         open={rideForm.open}
         onOpenChange={(open) => setRideForm((s) => ({ ...s, open }))}
         record={rideForm.ride as unknown as Record<string, unknown> | null}
-        preset={rideForm.ride ? undefined : { driverId: me?.id ?? '' }}
+        preset={rideForm.ride ? undefined : { driverId: me?.role === 'DRIVER' ? me.id : '' }}
         refs={refs}
         onSaved={() => void reload()}
       />

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
 import { GlassButton } from '@/components/liquid-glass'
 import { GlassDialog, GlassDialogContent, GlassDialogDescription, GlassDialogTitle } from '@/components/liquid-glass/glass-dialog'
 import { GlassInput } from '@/components/liquid-glass/glass-input'
@@ -6,10 +7,7 @@ import { GlassSelect } from '@/components/liquid-glass/glass-select'
 import { toast } from '@/components/liquid-glass/glass-toast'
 import { api } from '@/lib/api'
 import { humanize, toInputDateTime } from '@/lib/format'
-import { NUMERIC_SELECTS, emptyRecord, recordLabel, type Field, type ResourceDef } from '@/lib/resources'
-import type { EntityMap, ResourceKey } from '@/lib/types'
-
-export type RefLists = Partial<{ [K in ResourceKey]: EntityMap[K][] }>
+import { NUMERIC_SELECTS, RESOURCES, emptyRecord, refOptions, type Field, type RefLists, type ResourceDef } from '@/lib/resources'
 
 interface Props {
   def: ResourceDef
@@ -97,9 +95,13 @@ export function RecordDialog({ def, open, onOpenChange, record, preset, refs, on
         </GlassDialogDescription>
         <form onSubmit={submit} className="mt-2 flex min-h-0 flex-col gap-4">
           <div className="-mx-3 flex max-h-[60dvh] flex-col gap-4 overflow-x-hidden overflow-y-auto px-3 py-2 [scrollbar-width:none]">
-            {def.fields.map((f) => (
-              <FieldInput key={f.name} field={f} value={form[f.name]} onChange={(v) => set(f.name, v)} refs={refs} />
-            ))}
+            {def.fields.map((f) =>
+              f.kind === 'ref' ? (
+                <RefSelect key={f.name} def={def} field={f} value={form[f.name]} saved={record?.[f.name]} onChange={(v) => set(f.name, v)} refs={refs} />
+              ) : (
+                <FieldInput key={f.name} field={f} value={form[f.name]} onChange={(v) => set(f.name, v)} />
+              ),
+            )}
           </div>
           {missing && <p className="text-sm text-rose-600 dark:text-rose-300">{missing}</p>}
           <div className="flex justify-end gap-2">
@@ -116,25 +118,59 @@ export function RecordDialog({ def, open, onOpenChange, record, preset, refs, on
   )
 }
 
-function FieldInput({ field: f, value, onChange, refs }: { field: Field; value: unknown; onChange: (v: unknown) => void; refs: RefLists }) {
-  const label = (
+function FieldLabel({ field: f }: { field: Field }) {
+  return (
     <span className="text-sm font-medium text-neutral-900 dark:text-white">
       {f.label}
       {f.required && <span className="text-rose-500"> *</span>}
     </span>
   )
+}
 
-  const refOptions = useMemo(() => {
-    if (f.kind !== 'ref' || !f.ref) return null
-    const list = (refs[f.ref] ?? []) as EntityMap[ResourceKey][]
-    if (!list.length) return null
-    const opts = list.map((r) => ({ value: String(r.id), label: `#${r.id} · ${recordLabel(f.ref!, r as never)}` }))
-    if (!f.required) opts.unshift({ value: '', label: 'None' })
-    return opts
-  }, [f, refs])
+/** A field that points to another record: always a list of real records, never an id to type. */
+function RefSelect({ def, field: f, value, saved, onChange, refs }: { def: ResourceDef; field: Field; value: unknown; saved: unknown; onChange: (v: unknown) => void; refs: RefLists }) {
+  const options = useMemo(() => refOptions(def, f, refs, saved), [def, f, refs, saved])
+  const target = RESOURCES[f.ref!]
+  const what = f.refRole ? `${f.refRole.toLowerCase()}s` : def.key === 'bookings' && f.ref === 'rides' ? 'open rides' : target.title.toLowerCase()
+  const list = refs[f.ref!]
+  const state = list === undefined ? 'loading' : list === null ? 'failed' : options.length === 0 ? 'empty' : 'ready'
+  const placeholder = {
+    loading: `Loading ${what}…`,
+    failed: `Could not load the ${what}`,
+    empty: `No ${what} yet`,
+    ready: `Choose ${f.label.replace(' (optional)', '').toLowerCase()}`,
+  }[state]
 
-  if (f.kind === 'select' || (f.kind === 'ref' && refOptions)) {
-    const options = refOptions ?? (f.options ?? []).map((o) => ({ value: o, label: f.name === 'rating' ? `${'★'.repeat(Number(o))} (${o})` : humanize(o) }))
+  return (
+    <div className="flex flex-col gap-1.5">
+      <GlassSelect
+        label={<FieldLabel field={f} />}
+        options={f.required ? options : [{ value: '', label: 'None' }, ...options]}
+        value={state === 'ready' ? String(value ?? '') || null : null}
+        placeholder={placeholder}
+        disabled={state !== 'ready'}
+        onValueChange={(v) => onChange(v ?? '')}
+        className="w-full!"
+      />
+      {state === 'failed' && <p className="px-1 text-xs text-rose-600 dark:text-rose-300">{target.service} did not answer. Close this window and open it again to retry.</p>}
+      {state === 'empty' && f.required && (
+        <p className="px-1 text-xs text-neutral-600 dark:text-white/70">
+          Create one first in{' '}
+          <Link to={`/${f.ref}`} className="font-semibold text-sky-700 underline dark:text-sky-300">
+            {target.title}
+          </Link>
+          {f.refRole && ` (a user with the role ${humanize(f.refRole)})`}.
+        </p>
+      )}
+    </div>
+  )
+}
+
+function FieldInput({ field: f, value, onChange }: { field: Field; value: unknown; onChange: (v: unknown) => void }) {
+  const label = <FieldLabel field={f} />
+
+  if (f.kind === 'select') {
+    const options = (f.options ?? []).map((o) => ({ value: o, label: f.name === 'rating' ? `${'★'.repeat(Number(o))} (${o})` : humanize(o) }))
     return (
       <GlassSelect
         label={label}
@@ -171,7 +207,7 @@ function FieldInput({ field: f, value, onChange, refs }: { field: Field; value: 
     )
   }
 
-  const type = f.kind === 'email' ? 'email' : f.kind === 'datetime' ? 'datetime-local' : f.kind === 'number' || f.kind === 'decimal' || f.kind === 'ref' ? 'number' : 'text'
+  const type = f.kind === 'email' ? 'email' : f.kind === 'datetime' ? 'datetime-local' : f.kind === 'number' || f.kind === 'decimal' ? 'number' : 'text'
   return (
     <label className="flex flex-col gap-2">
       {label}
@@ -183,8 +219,7 @@ function FieldInput({ field: f, value, onChange, refs }: { field: Field; value: 
         required={f.required}
         min={f.min}
         max={f.max}
-        step={f.kind === 'decimal' ? '0.01' : f.kind === 'number' || f.kind === 'ref' ? '1' : undefined}
-        placeholder={f.kind === 'ref' ? `${f.ref} id` : undefined}
+        step={f.kind === 'decimal' ? '0.01' : f.kind === 'number' ? '1' : undefined}
         clearable={f.kind !== 'datetime'}
       />
     </label>

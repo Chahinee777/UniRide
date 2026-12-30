@@ -255,6 +255,15 @@ Without `.env` the same dev defaults are used: MySQL `root` / `root`, RabbitMQ `
 512 MB per Spring container (lower `SERVICE_MEM_LIMIT` to `384m` on an 8 GB laptop).
 If you ran the stack before with an empty MySQL password, reset the volume once: `docker compose down -v`.
 
+**Demo data:** the database starts empty. Once every service is `healthy`, double-click `demo-data/load-demo-data.cmd`
+(or run it from a terminal). It adds 14 users, 12 rides and their bookings, payments, reviews, complaints and notifications.
+It deletes nothing and can run again: it only adds what is missing, and moves past demo rides back to the coming days.
+On Linux/macOS:
+```bash
+docker cp demo-data/demo-data.sql uniride-mysql:/tmp/demo-data.sql
+docker exec uniride-mysql sh -c 'MYSQL_PWD=$MYSQL_ROOT_PASSWORD mysql -uroot --table < /tmp/demo-data.sql'
+```
+
 **Startup order** is enforced by healthchecks (`docker compose ps` shows `healthy`):
 MySQL + RabbitMQ + Keycloak + Eureka -> `notification-service` (declares the queues) -> the other services -> `api-gateway`.
 The first start takes 2-4 minutes; the Gateway answers only once every service is healthy.
