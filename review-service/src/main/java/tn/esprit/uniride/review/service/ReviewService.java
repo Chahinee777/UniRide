@@ -28,11 +28,13 @@ public class ReviewService {
 
     public Review create(Review review) {
         review.setId(null);
+        checkRules(review, null);
         return repository.save(review);
     }
 
     public Review update(Long id, Review review) {
         Review existing = findById(id);
+        checkRules(review, id);
         existing.setRideId(review.getRideId());
         existing.setReviewerId(review.getReviewerId());
         existing.setDriverId(review.getDriverId());
@@ -44,5 +46,18 @@ public class ReviewService {
     public void delete(Long id) {
         Review existing = findById(id);
         repository.delete(existing);
+    }
+
+    /** Drivers do not review themselves, and a user reviews a ride once (ownId = the review being updated). */
+    private void checkRules(Review review, Long ownId) {
+        if (review.getReviewerId().equals(review.getDriverId())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A driver cannot review themselves");
+        }
+        boolean alreadyReviewed = repository.findByRideIdAndReviewerId(review.getRideId(), review.getReviewerId()).stream()
+                .anyMatch(other -> !other.getId().equals(ownId));
+        if (alreadyReviewed) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "User " + review.getReviewerId() + " has already reviewed ride " + review.getRideId());
+        }
     }
 }

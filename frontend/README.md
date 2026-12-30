@@ -24,14 +24,14 @@ npm install
 npm run dev                       # http://localhost:5173
 ```
 
-Sign in with `admin / admin123` (admin, full CRUD) or `chahine / chahine123` (user, read only).
+Sign in with `admin / admin123` (admin, full CRUD) or `chahine / chahine123` (user, can read and book a seat for themselves).
 
 ## How it talks to the backend
 
 | Concern | How |
 |---------|-----|
 | Login | Keycloak realm `UniRide`, public client **`uniride-frontend`** (Authorization Code + PKCE), via `keycloak-js`. The client is declared in `keycloak/realm-export.json`. |
-| Roles | Read from `resource_access.uniride-service.roles` in the access token, as the services do. `admin` sees create/edit/delete buttons; `user` is read-only (the services answer 403 to its writes). |
+| Roles | Read from `resource_access.uniride-service.roles` in the access token, as the services do. `admin` sees create/edit/delete buttons; `user` can only read and book a seat for themselves (the services answer 403 to its other writes). |
 | API calls | Every request goes to `/api/**` with `Authorization: Bearer <token>`. In dev and `npm run preview`, Vite proxies `/api` to the gateway on `http://localhost:8080`, so the gateway needs no CORS setup. |
 | Endpoints | The 5 CRUD endpoints (`GET` list, `GET /{id}`, `POST`, `PUT /{id}`, `DELETE /{id}`) of users, rides, bookings, payments, notifications, reviews and complaints. |
 | Current user | Keycloak accounts and user-service records are linked by **email** (create a user with `admin@uniride.tn` to have bookings/reviews prefilled with your id). |
