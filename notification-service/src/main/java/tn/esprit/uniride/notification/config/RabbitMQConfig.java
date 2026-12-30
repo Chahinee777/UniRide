@@ -1,6 +1,8 @@
 package tn.esprit.uniride.notification.config;
 
 import org.springframework.amqp.core.Queue;
+import org.springframework.amqp.support.converter.Jackson2JsonMessageConverter;
+import org.springframework.amqp.support.converter.MessageConverter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -18,5 +20,11 @@ public class RabbitMQConfig {
     @Bean
     public Queue bookingQueue() {
         return new Queue(BOOKING_QUEUE, true);
+    }
+
+    /** Messages are received as JSON and converted to NotificationMessage. */
+    @Bean
+    public MessageConverter messageConverter() {
+        return new Jackson2JsonMessageConverter();
     }
 }

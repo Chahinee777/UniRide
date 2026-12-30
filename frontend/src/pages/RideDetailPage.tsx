@@ -46,6 +46,8 @@ export function RideDetailPage() {
   }, [users.data])
 
   const rideBookings = useMemo(() => bookings.data.filter((b) => b.rideId === rideId), [bookings.data, rideId])
+  const seatsBooked = rideBookings.filter((b) => b.status !== 'CANCELLED').reduce((s, b) => s + b.seats, 0)
+  const seatsLeft = Math.max((ride?.availableSeats ?? 0) - seatsBooked, 0)
   const rideReviews = useMemo(() => reviews.data.filter((r) => r.rideId === rideId), [reviews.data, rideId])
   const avg = rideReviews.length ? rideReviews.reduce((s, r) => s + r.rating, 0) / rideReviews.length : 0
   const refs = { users: users.data, rides: ride ? [ride] : [] }
@@ -80,7 +82,7 @@ export function RideDetailPage() {
               <div className="flex flex-wrap gap-2">
                 <GlassButton aria-label="Edit ride" icon={<Pencil className="size-4" />} onClick={() => setDialog('edit')} />
                 <GlassButton aria-label="Delete ride" className="text-rose-600 dark:text-rose-300" icon={<Trash2 className="size-4" />} onClick={() => setDialog('delete')} />
-                {ride.status === 'OPEN' && ride.availableSeats > 0 && (
+                {ride.status === 'OPEN' && seatsLeft > 0 && (
                   <GlassButton material="tinted" className="bg-sky-500 text-white" icon={<Ticket className="size-4" />} iconPosition="start" onClick={() => setDialog('book')}>
                     Book a seat
                   </GlassButton>
@@ -104,7 +106,7 @@ export function RideDetailPage() {
             <dt className="text-ink/55">Price per seat</dt>
             <dd className="text-right text-ink">{formatMoney(ride.pricePerSeat)}</dd>
             <dt className="text-ink/55">Seats left</dt>
-            <dd className="text-right text-ink">{ride.availableSeats}</dd>
+            <dd className="text-right text-ink">{seatsLeft} / {ride.availableSeats}</dd>
             <dt className="text-ink/55">Vehicle</dt>
             <dd className="text-right text-ink">{ride.vehicleModel || '—'}</dd>
             <dt className="text-ink/55">Plate</dt>

@@ -1,6 +1,8 @@
 package tn.esprit.uniride.notification.service;
 
+import tn.esprit.uniride.notification.dto.NotificationMessage;
 import tn.esprit.uniride.notification.entity.Notification;
+import tn.esprit.uniride.notification.entity.NotificationType;
 import tn.esprit.uniride.notification.repository.NotificationRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -29,6 +31,16 @@ public class NotificationService {
     public Notification create(Notification notification) {
         notification.setId(null);
         return repository.save(notification);
+    }
+
+    /** Saves a message received from RabbitMQ as a notification of the user. */
+    public Notification createFromMessage(NotificationMessage message, NotificationType type) {
+        Notification notification = new Notification();
+        notification.setUserId(message.userId());
+        notification.setTitle(message.title());
+        notification.setMessage(message.message());
+        notification.setType(type);
+        return create(notification);
     }
 
     public Notification update(Long id, Notification notification) {

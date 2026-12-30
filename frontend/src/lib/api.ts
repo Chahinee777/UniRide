@@ -16,15 +16,18 @@ export class ApiError extends Error {
 function explain(status: number, body: string): string {
   if (status === 401) return 'Not authenticated (401): your session expired, sign in again.'
   if (status === 403) return 'Forbidden (403): this action needs the admin role.'
-  if (status === 404) return 'Not found (404).'
-  if (status === 503 || status === 502) return `Service unavailable (${status}): is the microservice registered in Eureka?`
   try {
     const json = JSON.parse(body)
+    // reason given by the service, e.g. "Not enough seats: 1 left on ride 3"
     if (json.message) return `${json.message} (${status})`
+    if (status === 404) return 'Not found (404).'
+    if (status === 503 || status === 502) return `Service unavailable (${status}): is the microservice registered in Eureka?`
     if (json.error) return `${json.error} (${status})`
   } catch {
     /* not JSON */
   }
+  if (status === 404) return 'Not found (404).'
+  if (status === 503 || status === 502) return `Service unavailable (${status}): is the microservice registered in Eureka?`
   return body ? `${body.slice(0, 200)} (${status})` : `Request failed (${status})`
 }
 

@@ -1,5 +1,6 @@
 package tn.esprit.uniride.booking.producer;
 
+import tn.esprit.uniride.booking.dto.NotificationMessage;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.stereotype.Service;
 
@@ -14,7 +15,7 @@ public class BookingProducer {
         this.rabbitTemplate = rabbitTemplate;
     }
 
-    public void envoyerNotification(String message) {
+    public void envoyerNotification(NotificationMessage message) {
         rabbitTemplate.convertAndSend(QUEUE, message);
         System.out.println("Notification envoyée à RabbitMQ : " + message);
     }

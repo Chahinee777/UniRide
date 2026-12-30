@@ -1,5 +1,6 @@
 package tn.esprit.uniride.ride.service;
 
+import tn.esprit.uniride.ride.dto.NotificationMessage;
 import tn.esprit.uniride.ride.entity.Ride;
 import tn.esprit.uniride.ride.producer.RideProducer;
 import tn.esprit.uniride.ride.repository.RideRepository;
@@ -32,8 +33,8 @@ public class RideService {
     public Ride create(Ride ride) {
         ride.setId(null);
         Ride saved = repository.save(ride);
-        rideProducer.envoyerNotification("Nouveau trajet disponible : "
-                + saved.getDeparture() + " -> " + saved.getDestination());
+        rideProducer.envoyerNotification(new NotificationMessage(saved.getDriverId(), "Trajet publié",
+                "Votre trajet est disponible : " + saved.getDeparture() + " -> " + saved.getDestination()));
         return saved;
     }
 

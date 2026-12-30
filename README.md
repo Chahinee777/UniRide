@@ -166,6 +166,26 @@ UI: http://localhost:15672 (guest / guest).
 **Async test:** stop `notification-service`, create a ride, see 1 message *Ready* in `rideQueue`
 (Queues and Streams), restart `notification-service` and watch it consume the message.
 
+Messages are JSON (`NotificationMessage`: `userId`, `title`, `message`). `notification-service` saves each one in its
+`notifications` table for the driver of the ride, so it appears in `GET /api/notifications` and on the Notifications page.
+
+## OpenFeign (synchronous communication)
+
+`booking-service` calls `ride-service` before it accepts a booking (`RideClient`, `@FeignClient(name = "ride-service")`).
+The address comes from Eureka, there is no URL in the code. `FeignConfig` forwards the caller's Keycloak token.
+
+| Case (`POST /api/bookings`) | Answer |
+|------|--------|
+| Ride open, enough seats left | 201 |
+| Ride does not exist | 404 |
+| Ride not `OPEN`, or not enough seats left | 409 |
+| `ride-service` stopped or not answering | 503 |
+
+Seats left = `availableSeats` of the ride - seats of its bookings that are not `CANCELLED`.
+Confirming or cancelling a booking takes no new seat, so it works even when `ride-service` is stopped.
+
+**Test:** `docker compose stop ride-service`, book a seat (503), then `docker compose start ride-service` and book again (201).
+
 ## Security with Keycloak (workshops: secure a MS + secure the Gateway)
 
 Realm **UniRide** is imported automatically from `keycloak/realm-export.json`:
@@ -228,4 +248,4 @@ and calls every CRUD endpoint through the Gateway.
 Details in [frontend/README.md](frontend/README.md).
 
 ## Not included yet (next steps)
-Config Server, OpenFeign calls between services, DTOs.
+Config Server, DTOs for the REST APIs.
