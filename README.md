@@ -1,4 +1,4 @@
-# UniRide - Microservices (first validation: CRUD only)
+# UniRide - Microservices
 
 Spring Boot 3.3 / Java 17 / Maven / MySQL (local). One independent project per microservice,
 one MySQL database per service (created automatically on first start).
@@ -36,6 +36,43 @@ Each service exposes the same CRUD endpoints:
 | PUT | `<base>/{id}` | Update |
 | DELETE | `<base>/{id}` | Delete (204) |
 
+## Code of a service (the same in the 7 CRUD services)
+
+| Package | Role |
+|---------|------|
+| `controller` | HTTP only: receives a `...Request`, calls the service, returns a `...Response` |
+| `dto` | `RideRequest` (what the client sends, with the validation rules) and `RideResponse` (what the API returns), so the entity is never exposed |
+| `service` | Business rules |
+| `repository`, `entity` | Database (JPA) |
+| `exception` | `GlobalExceptionHandler`: turns every error into a Problem Details JSON |
+| `config` | Security, Swagger (`OpenApiConfig`), RabbitMQ, Feign |
+
+### Errors (Problem Details, RFC 9457)
+A service throws `ResponseStatusException(HttpStatus.CONFLICT, "...")` and the client receives `application/problem+json`:
+```json
+{ "type": "about:blank", "title": "Conflict", "status": 409, "detail": "Email already used: ali@esprit.tn", "instance": "/api/users" }
+```
+
+| Code | Meaning |
+|------|---------|
+| 400 | Invalid field (`detail` names each one), or data that makes no sense |
+| 401 / 403 | No valid token / role not allowed (empty body: refused before the controller) |
+| 404 | Unknown id |
+| 409 | The request is valid but conflicts with the current data |
+| 503 | A service called with OpenFeign is unavailable |
+
+### Business rules
+
+| Service | Rules |
+|---------|-------|
+| User | Email used once (409) |
+| Ride | New ride in the future, departure different from destination (400). A completed or cancelled ride can no longer be changed (409) |
+| Booking | Passenger exists (404) and is not the driver (409), ride open with enough seats (409). A `user` only books for themselves (403) and the booking starts `PENDING` |
+| Payment | A booking is paid once, and only a paid payment can be refunded (409) |
+| Notification | Can no longer be changed once seen (409) |
+| Review | One review per user and ride (409). A driver cannot review themselves (400) |
+| Complaint | `RESOLVED` needs a response (400). A closed complaint can no longer be changed (409) |
+
 ## Sample payloads
 
 **MS1 - User** (`POST /api/users`)
@@ -55,7 +92,7 @@ Each service exposes the same CRUD endpoints:
   "driverId": 1,
   "departure": "Tunis",
   "destination": "ESPRIT Ghazela",
-  "departureTime": "2026-12-01T08:30:00",
+  "departureTime": "2027-12-01T08:30:00",
   "availableSeats": 3,
   "pricePerSeat": 5.0,
   "vehicleModel": "string",
@@ -67,7 +104,7 @@ Each service exposes the same CRUD endpoints:
 ```json
 {
   "rideId": 1,
-  "passengerId": 1,
+  "passengerId": 2,
   "seats": 2
 }
 ```
@@ -76,7 +113,7 @@ Each service exposes the same CRUD endpoints:
 ```json
 {
   "bookingId": 1,
-  "userId": 1,
+  "userId": 2,
   "amount": 10.0,
   "method": "CARD",
   "transactionRef": "string"
@@ -97,7 +134,7 @@ Each service exposes the same CRUD endpoints:
 ```json
 {
   "rideId": 1,
-  "reviewerId": 1,
+  "reviewerId": 2,
   "driverId": 1,
   "rating": 5,
   "comment": "string"
@@ -107,7 +144,7 @@ Each service exposes the same CRUD endpoints:
 **MS7 - Complaint** (`POST /api/complaints`)
 ```json
 {
-  "userId": 1,
+  "userId": 2,
   "rideId": 1,
   "subject": "string",
   "description": "string",
@@ -152,9 +189,12 @@ How it works (`ChatService`):
 `http://localhost:8080/api/users`, `/api/rides`, `/api/bookings`, `/api/payments`,
 `/api/notifications`, `/api/reviews`, `/api/complaints`, `/api/chat` (routes `lb://<service-name>`, resolved by Eureka).
 
-- Unified Swagger portal: http://localhost:8080/swagger-ui.html (dropdown with the 8 services)
+- Unified Swagger portal: http://localhost:8080/swagger-ui.html (dropdown with the 8 services).
+  To test a call: get a token (Postman folder *0 - Keycloak tokens*, copy `access_token`), click **Authorize**, paste it without the word
+  Bearer, then **Try it out**. The token is kept when you change service. It expires after 5 minutes: after a 401, paste a new one.
 - Per-service Swagger: `http://localhost:<port>/swagger-ui.html`
-- Postman: import `UniRide-Gateway.postman_collection.json` (3 requests per service, all via the Gateway)
+- Postman: import `UniRide-Gateway.postman_collection.json` (requests for each service, the error cases, and what a `user` may do, all via the Gateway).
+  The ids assume an empty database: run the folders from top to bottom.
 
 ### Actuator (each service)
 `/actuator/health` (details always shown, status reflected in Eureka), `/actuator/info`
@@ -196,15 +236,17 @@ Messages are JSON (`NotificationMessage`: `userId`, `title`, `message`). `notifi
 
 ## OpenFeign (synchronous communication)
 
-`booking-service` calls `ride-service` before it accepts a booking (`RideClient`, `@FeignClient(name = "ride-service")`).
+`booking-service` calls `user-service` (`UserClient`) and `ride-service` (`RideClient`, `@FeignClient(name = "ride-service")`)
+before it accepts a booking.
 The address comes from Eureka, there is no URL in the code. `FeignConfig` forwards the caller's Keycloak token.
 
 | Case (`POST /api/bookings`) | Answer |
 |------|--------|
 | Ride open, enough seats left | 201 |
-| Ride does not exist | 404 |
-| Ride not `OPEN`, or not enough seats left | 409 |
-| `ride-service` stopped or not answering | 503 |
+| Ride or passenger does not exist | 404 |
+| A `user` books for someone else | 403 |
+| Ride not `OPEN`, not enough seats left, or the passenger is the driver | 409 |
+| `ride-service` or `user-service` stopped or not answering | 503 |
 
 Seats left = `availableSeats` of the ride - seats of its bookings that are not `CANCELLED`.
 Confirming or cancelling a booking takes no new seat, so it works even when `ride-service` is stopped.
@@ -221,17 +263,18 @@ Realm **UniRide** is imported automatically from `keycloak/realm-export.json`:
 | Client `gateway` | confidential, secret `gateway-secret`, Service Accounts (Client Credentials) enabled |
 | Client `uniride-service` | confidential, secret `uniride-secret`, Direct Access Grants enabled, client roles `user` and `admin` |
 | User `admin` / `admin123` | role `admin` |
-| User `chahine` / `chahine123` | role `user` |
+| User `chahine` / `chahine123` | role `user`. To book, this account needs a user with the same email (`chahine@uniride.tn`) in `user-service` |
 
 Two layers:
 1. **Gateway** (`api-gateway`, reactive `SecurityConfig`): validates the JWT (signature, issuer, expiration); no token = **401**.
 2. **Each microservice** (`config/SecurityConfig`): same JWT validation + roles read from `resource_access.uniride-service.roles`:
-   `GET /api/**` -> `user` or `admin`; `POST/PUT/DELETE` -> `admin` only (**403** otherwise). `/actuator/**` and Swagger stay public.
+   `GET /api/**` -> `user` or `admin`; `POST /api/bookings` -> `user` (for themselves) or `admin`; every other
+   `POST/PUT/DELETE` -> `admin` only (**403** otherwise). `/actuator/**` and Swagger stay public.
 
 Token endpoint: `http://localhost:8180/realms/UniRide/protocol/openid-connect/token`.
 Postman: import `UniRide-Gateway.postman_collection.json`, run one request of folder *0 - Keycloak tokens*
 (the token is stored in `{{token}}` and used as Bearer by every other request).
-Expected: no token = 401; `chahine` GET = 200 but POST = 403; `admin` POST = 201; `gateway` client-credentials token = read-only (role `user` on its service account).
+Expected: no token = 401; `chahine` GET = 200 but POST `/api/rides` = 403; `admin` POST = 201; `gateway` client-credentials token = read-only (role `user` on its service account).
 
 **Start order:** Keycloak + RabbitMQ -> Eureka -> `notification-service` -> other services -> Gateway.
 Dev-only credentials (do not reuse in production).
@@ -294,4 +337,4 @@ On every push, `.github/workflows/build.yml` compiles each service and runs its 
 the frontend. Results are in the **Actions** tab. The unit tests use a fake repository (Mockito), so they need no database.
 
 ## Not included yet (next steps)
-Config Server, DTOs for the REST APIs.
+Config Server.
