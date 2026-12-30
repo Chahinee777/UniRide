@@ -28,11 +28,13 @@ public class UserService {
 
     public User create(User user) {
         user.setId(null);
+        checkEmailIsFree(user.getEmail(), null);
         return repository.save(user);
     }
 
     public User update(Long id, User user) {
         User existing = findById(id);
+        checkEmailIsFree(user.getEmail(), id);
         existing.setFirstName(user.getFirstName());
         existing.setLastName(user.getLastName());
         existing.setEmail(user.getEmail());
@@ -45,5 +47,14 @@ public class UserService {
     public void delete(Long id) {
         User existing = findById(id);
         repository.delete(existing);
+    }
+
+    /** Two users cannot have the same email (ownId = the user being updated, who may keep theirs). */
+    private void checkEmailIsFree(String email, Long ownId) {
+        repository.findByEmail(email).ifPresent(other -> {
+            if (!other.getId().equals(ownId)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Email already used: " + email);
+            }
+        });
     }
 }

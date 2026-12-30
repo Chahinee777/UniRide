@@ -45,6 +45,10 @@ public class NotificationService {
 
     public Notification update(Long id, Notification notification) {
         Notification existing = findById(id);
+        if (Boolean.TRUE.equals(existing.getSeen())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "The user has already seen notification " + id + ", it can no longer be changed");
+        }
         existing.setUserId(notification.getUserId());
         existing.setTitle(notification.getTitle());
         existing.setMessage(notification.getMessage());

@@ -56,4 +56,17 @@ class NotificationServiceTest {
 
         verify(repository, never()).delete(any());
     }
+
+    @Test
+    void update_alreadySeen_returns409() {
+        Notification seen = new Notification();
+        seen.setSeen(true);
+        when(repository.findById(1L)).thenReturn(Optional.of(seen));
+
+        ResponseStatusException error =
+                assertThrows(ResponseStatusException.class, () -> service.update(1L, new Notification()));
+
+        assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
+        verify(repository, never()).save(any());
+    }
 }

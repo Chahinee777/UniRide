@@ -40,6 +40,7 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/actuator/**", "/swagger-ui.html", "/swagger-ui/**",
                         "/v3/api-docs/**", "/api/*/v3/api-docs/**", "/api/*/v3/api-docs").permitAll()
+                .requestMatchers("/error").permitAll() // lets the error message reach the user
                 .requestMatchers(HttpMethod.GET, "/api/**").hasAnyRole("user", "admin")
                 .anyRequest().hasRole("admin")
             )

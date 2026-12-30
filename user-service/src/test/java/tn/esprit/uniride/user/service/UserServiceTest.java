@@ -56,4 +56,32 @@ class UserServiceTest {
 
         verify(repository, never()).delete(any());
     }
+
+    @Test
+    void create_emailAlreadyUsed_returns409() {
+        User other = new User();
+        other.setId(1L);
+        when(repository.findByEmail("ali@esprit.tn")).thenReturn(Optional.of(other));
+        User user = new User();
+        user.setEmail("ali@esprit.tn");
+
+        ResponseStatusException error =
+                assertThrows(ResponseStatusException.class, () -> service.create(user));
+
+        assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void update_sameEmail_isAllowed() {
+        User existing = new User();
+        existing.setId(1L);
+        existing.setEmail("ali@esprit.tn");
+        when(repository.findById(1L)).thenReturn(Optional.of(existing));
+        when(repository.findByEmail("ali@esprit.tn")).thenReturn(Optional.of(existing));
+
+        service.update(1L, existing);
+
+        verify(repository).save(existing);
+    }
 }

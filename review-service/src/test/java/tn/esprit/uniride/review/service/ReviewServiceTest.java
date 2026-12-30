@@ -10,6 +10,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -55,5 +56,36 @@ class ReviewServiceTest {
         assertThrows(ResponseStatusException.class, () -> service.delete(99L));
 
         verify(repository, never()).delete(any());
+    }
+
+    @Test
+    void create_driverReviewsThemselves_returns400() {
+        Review review = new Review();
+        review.setRideId(3L);
+        review.setReviewerId(1L);
+        review.setDriverId(1L);
+
+        ResponseStatusException error =
+                assertThrows(ResponseStatusException.class, () -> service.create(review));
+
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void create_secondReviewOfTheSameRide_returns409() {
+        Review first = new Review();
+        first.setId(1L);
+        when(repository.findByRideIdAndReviewerId(3L, 1L)).thenReturn(List.of(first));
+        Review review = new Review();
+        review.setRideId(3L);
+        review.setReviewerId(1L);
+        review.setDriverId(2L);
+
+        ResponseStatusException error =
+                assertThrows(ResponseStatusException.class, () -> service.create(review));
+
+        assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
+        verify(repository, never()).save(any());
     }
 }

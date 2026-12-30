@@ -1,6 +1,7 @@
 package tn.esprit.uniride.complaint.service;
 
 import tn.esprit.uniride.complaint.entity.Complaint;
+import tn.esprit.uniride.complaint.entity.ComplaintStatus;
 import tn.esprit.uniride.complaint.repository.ComplaintRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -55,5 +56,30 @@ class ComplaintServiceTest {
         assertThrows(ResponseStatusException.class, () -> service.delete(99L));
 
         verify(repository, never()).delete(any());
+    }
+
+    @Test
+    void create_resolvedWithoutResponse_returns400() {
+        Complaint complaint = new Complaint();
+        complaint.setStatus(ComplaintStatus.RESOLVED);
+
+        ResponseStatusException error =
+                assertThrows(ResponseStatusException.class, () -> service.create(complaint));
+
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void update_closedComplaint_returns409() {
+        Complaint closed = new Complaint();
+        closed.setStatus(ComplaintStatus.CLOSED);
+        when(repository.findById(1L)).thenReturn(Optional.of(closed));
+
+        ResponseStatusException error =
+                assertThrows(ResponseStatusException.class, () -> service.update(1L, new Complaint()));
+
+        assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
+        verify(repository, never()).save(any());
     }
 }
