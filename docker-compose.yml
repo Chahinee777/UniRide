@@ -4,7 +4,7 @@
 #   docker compose logs -f api-gateway
 #   docker compose down                 (add -v to also delete MySQL data)
 #   Push to Docker Hub: set DOCKERHUB_USER (and TAG) in .env, then
-#     docker compose build && docker compose push eureka-server user-service ride-service booking-service payment-service notification-service review-service complaint-service api-gateway frontend
+#     docker compose build && docker compose push eureka-server user-service ride-service booking-service payment-service notification-service review-service complaint-service chatbot-service api-gateway frontend
 #
 # Eureka dashboard   http://localhost:8761      RabbitMQ UI  http://localhost:15672 (see .env)
 # Frontend (React)   http://localhost:3000
@@ -250,6 +250,28 @@ services:
     healthcheck:
       <<: *spring-healthcheck
       test: ["CMD-SHELL", "curl -fs http://localhost:8087/actuator/health | grep -q '\"status\":\"UP\"' || exit 1"]
+
+  # AI chatbot (Groq). No database: it reads the other services through OpenFeign.
+  # The gateway does not wait for it, so UniRide still starts without a Groq key.
+  chatbot-service:
+    <<: *spring-service
+    build: ./chatbot-service
+    image: ${DOCKERHUB_USER:-uniride}/uniride-chatbot-service:${TAG:-latest}
+    container_name: uniride-chatbot-service
+    ports:
+      - "8088:8088"
+    environment:
+      <<: *service-env
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-120b}
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    healthcheck:
+      <<: *spring-healthcheck
+      test: ["CMD-SHELL", "curl -fs http://localhost:8088/actuator/health | grep -q '\"status\":\"UP\"' || exit 1"]
 
   # ---------------- Gateway (single entry point) ----------------
   # Starts last, so every route is resolvable in Eureka as soon as 8080 answers.

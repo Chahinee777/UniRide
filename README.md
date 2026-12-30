@@ -12,6 +12,7 @@ one MySQL database per service (created automatically on first start).
 | MS5 | `notification-service` | 8085 | `uniride_notification` | `/api/notifications` |
 | MS6 | `review-service` | 8086 | `uniride_review` | `/api/reviews` |
 | MS7 | `complaint-service` | 8087 | `uniride_complaint` | `/api/complaints` |
+| MS8 | `chatbot-service` | 8088 | none (reads the other services) | `/api/chat` |
 
 ## Prerequisites
 - JDK 17+, Maven 3.9+
@@ -114,6 +115,30 @@ Each service exposes the same CRUD endpoints:
 }
 ```
 
+## Chatbot (`chatbot-service`, Groq + OpenFeign)
+
+`POST /api/chat` answers questions about carpooling only, using UniRide's live data. The front-end shows it as a round
+button at the bottom right of every page.
+
+```json
+{ "message": "Which rides still have seats?", "history": [] }
+```
+
+How it works (`ChatService`):
+1. The rules (carpooling only, never invent, read only), the last messages and the question are sent to Groq.
+2. Groq does not know our data, so it asks for it with a *tool call*: `read_data(resource, search)`.
+3. `UniRideDataService` reads the resource from the right microservice with OpenFeign. `FeignConfig` forwards the user's
+   token, so Keycloak roles still apply. The rows go back to Groq, which writes the answer.
+
+- **Privacy:** emails, phones and vehicle plates are never sent to Groq. A `user` only gets their own bookings, payments, complaints
+  and notifications; an `admin` gets everyone's. The user is found by email (same email in Keycloak and user-service).
+- **Key:** put `GROQ_API_KEY` in `.env` (free key: https://console.groq.com/keys). Only this service reads it. Without a key,
+  the rest of UniRide works and the chat shows an error message.
+- **Model:** `GROQ_MODEL` (default `openai/gpt-oss-120b`).
+- **Free Groq limits** (measured on 2026-12-30, per model): 100 requests a day and 8000 tokens a minute. One question uses 1 to 3 requests.
+  When the limit is reached the chat says so; setting `GROQ_MODEL=openai/gpt-oss-20b` and restarting the service uses that model's own limit.
+- After a start, the chatbot needs up to a minute to see the other services in Eureka.
+
 ## Infrastructure (workshops: Eureka, Actuator, API Gateway)
 
 | Project | Port | Role |
@@ -121,13 +146,13 @@ Each service exposes the same CRUD endpoints:
 | `eureka-server` | 8761 | Service discovery (dashboard: http://localhost:8761) |
 | `api-gateway` | 8080 | Single entry point (8085 is taken by notification-service) |
 
-**Start order:** MySQL -> `eureka-server` -> the 7 services -> `api-gateway`.
+**Start order:** MySQL -> `eureka-server` -> the 8 services -> `api-gateway`.
 
 ### Through the Gateway (use these URLs in Postman)
 `http://localhost:8080/api/users`, `/api/rides`, `/api/bookings`, `/api/payments`,
-`/api/notifications`, `/api/reviews`, `/api/complaints` (routes `lb://<service-name>`, resolved by Eureka).
+`/api/notifications`, `/api/reviews`, `/api/complaints`, `/api/chat` (routes `lb://<service-name>`, resolved by Eureka).
 
-- Unified Swagger portal: http://localhost:8080/swagger-ui.html (dropdown with the 7 services)
+- Unified Swagger portal: http://localhost:8080/swagger-ui.html (dropdown with the 8 services)
 - Per-service Swagger: `http://localhost:<port>/swagger-ui.html`
 - Postman: import `UniRide-Gateway.postman_collection.json` (3 requests per service, all via the Gateway)
 
@@ -194,7 +219,7 @@ Dev-only credentials (do not reuse in production).
 ## Docker (all services + infrastructure)
 
 Each module has a multi-stage `Dockerfile` (Maven build, then a slim JRE 17 image) and a `.dockerignore`.
-`docker-compose.yml` starts MySQL, RabbitMQ, Keycloak (realm imported), Eureka, the 7 microservices and the Gateway:
+`docker-compose.yml` starts MySQL, RabbitMQ, Keycloak (realm imported), Eureka, the 8 microservices and the Gateway:
 
 ```bash
 docker compose up -d --build

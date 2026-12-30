@@ -47,6 +47,7 @@ Sign in with `admin / admin123` (admin, full CRUD) or `chahine / chahine123` (us
 - **Dashboard**: counts from the 7 services, next departures, latest notifications.
 - **Rides**: cards with search and status filter, book a seat, offer a ride; **ride detail** with its bookings and reviews.
 - **Bookings, Payments, Reviews, Complaints, Notifications, Users**: table with search, create/edit dialog, delete confirmation. Id fields are selects filled from the related service.
+- **Carpooling assistant** (`src/components/app/ChatWidget.tsx`): chat button on every page, calls `POST /api/chat` (chatbot-service).
 - **Profile**: Keycloak claims, roles, and the matching user-service record.
 
 ## Config

@@ -17,10 +17,10 @@ function explain(status: number, body: string): string {
   if (status === 401) return 'Not authenticated (401): your session expired, sign in again.'
   if (status === 403) return 'Forbidden (403): this action needs the admin role.'
   if (status === 404) return 'Not found (404).'
-  if (status === 503 || status === 502) return `Service unavailable (${status}): is the microservice registered in Eureka?`
   try {
     const json = JSON.parse(body)
     if (json.message) return `${json.message} (${status})`
+    if (status === 503 || status === 502) return `Service unavailable (${status}): is the microservice registered in Eureka?`
     if (json.error) return `${json.error} (${status})`
   } catch {
     /* not JSON */
@@ -99,3 +99,11 @@ export const api = {
   reviews: resource('reviews'),
   complaints: resource('complaints'),
 }
+
+/** MS8 chatbot-service, POST /api/chat: the question plus the last messages of the conversation. */
+export interface ChatTurn {
+  role: 'user' | 'assistant'
+  content: string
+}
+export const askChatbot = (message: string, history: ChatTurn[]) =>
+  request<{ answer: string }>('/api/chat', { method: 'POST', body: JSON.stringify({ message, history }) })

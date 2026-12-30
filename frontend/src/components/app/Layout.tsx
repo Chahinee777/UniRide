@@ -4,6 +4,7 @@ import { GlassButton, GlassTabs } from '@/components/liquid-glass'
 import { useAuth } from '@/lib/auth'
 import { useGatewayDown } from '@/lib/hooks'
 import { ThemeToggle } from '@/lib/theme'
+import { ChatWidget } from './ChatWidget'
 import { GatewayDown, Glass } from './ui'
 
 const NAV = [
@@ -78,6 +79,7 @@ export function Layout() {
         {gatewayDown && <GatewayDown onRetry={() => window.location.reload()} />}
         <Outlet />
       </main>
+      <ChatWidget />
     </div>
   )
 }
