@@ -8,6 +8,7 @@
 #
 # Eureka dashboard   http://localhost:8761      RabbitMQ UI  http://localhost:15672 (see .env)
 # Frontend (React)   http://localhost:3000
+# Grafana dashboard  http://localhost:3001      Prometheus   http://localhost:9090
 # API Gateway        http://localhost:8080      Keycloak     http://localhost:8180  (see .env)
 # Swagger portal     http://localhost:8080/swagger-ui.html
 # MySQL (from host)  localhost:3307 (root / DB_PASSWORD from .env) -> 3307 so it does not clash with XAMPP/WAMP
@@ -298,5 +299,47 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # ---------------- Monitoring ----------------
+  # Prometheus collects the metrics of each service, Grafana shows them.
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    container_name: uniride-prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=2d
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    mem_limit: 256m
+    restart: unless-stopped
+
+  # Host port 3001, because the frontend already uses 3000
+  grafana:
+    image: grafana/grafana:13.4.1
+    container_name: uniride-grafana
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
+      # The dashboard opens without signing in (read only)
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/uniride.json
+      # No extra plugins to download: less memory, and it starts without internet
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    ports:
+      - "127.0.0.1:3001:3000"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
+    mem_limit: 384m
+    restart: unless-stopped
+
 volumes:
   mysql-data:
+  prometheus-data:
