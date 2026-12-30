@@ -102,3 +102,11 @@ export const api = {
   reviews: resource('reviews'),
   complaints: resource('complaints'),
 }
+
+/** MS8 chatbot-service, POST /api/chat: the question plus the last messages of the conversation. */
+export interface ChatTurn {
+  role: 'user' | 'assistant'
+  content: string
+}
+export const askChatbot = (message: string, history: ChatTurn[]) =>
+  request<{ answer: string }>('/api/chat', { method: 'POST', body: JSON.stringify({ message, history }) })

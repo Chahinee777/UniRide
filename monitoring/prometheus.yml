@@ -26,3 +26,5 @@ scrape_configs:
         labels: { service: review-service }
       - targets: ["complaint-service:8087"]
         labels: { service: complaint-service }
+      - targets: ["chatbot-service:8088"]
+        labels: { service: chatbot-service }
