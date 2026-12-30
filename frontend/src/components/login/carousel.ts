@@ -56,6 +56,8 @@ export interface CarouselOptions {
   colors: string[]
   /** A car came to the centre. `byVisitor` is false for the automatic moves. */
   onSettle: (index: number, byVisitor: boolean) => void
+  /** A car was pressed (without dragging), at the centre or at the side. */
+  onPress: (index: number) => void
 }
 
 export class Carousel {
@@ -66,6 +68,7 @@ export class Carousel {
   private frame = 0
   private timer = 0
   private running = false
+  private held = false
   private drag: { id: number; x: number; y: number; from: number; resume: number; active: boolean; trail: { x: number; t: number }[] } | null = null
   private geo = { cx: 0, step: 1 }
   private readonly cars: HTMLElement[]
@@ -100,6 +103,12 @@ export class Carousel {
   /** Starts the automatic moves (once the cars are loaded). */
   start() {
     this.running = true
+    this.schedule()
+  }
+
+  /** Keeps the cars still while something covers them. */
+  hold(held: boolean) {
+    this.held = held
     this.schedule()
   }
 
@@ -158,7 +167,7 @@ export class Carousel {
     clearTimeout(this.timer)
     const focused = document.activeElement
     const reading = focused !== null && this.root.contains(focused) && focused.matches(':focus-visible')
-    if (!this.running || this.move || this.drag || document.hidden || this.reduced.matches || reading) return
+    if (!this.running || this.held || this.move || this.drag || document.hidden || this.reduced.matches || reading) return
     this.timer = window.setTimeout(() => this.go(Math.round(this.pos) + 1, false), REST_MS)
   }
 
@@ -195,12 +204,16 @@ export class Carousel {
     this.drag = null
     delete this.surface.dataset.dragging
     let target = d.resume
+    const pressed = !d.active && e.type === 'pointerup' ? this.carAt(e.clientX, e.clientY) : -1
     if (d.active) {
       const first = d.trail[0]
       const last = d.trail[d.trail.length - 1]
       const speed = first && last && last.t > first.t && e.timeStamp - last.t < 90 ? (last.x - first.x) / (last.t - first.t) : 0
       target = Math.round(this.pos)
       if (Math.abs(speed) > 0.45 && e.type === 'pointerup') target = speed < 0 ? Math.ceil(this.pos) : Math.floor(this.pos)
+    }
+    if (pressed >= 0) {
+      this.options.onPress(pressed % this.options.colors.length)
     }
     const left = target - this.pos
     if (Math.abs(left) < 0.001) {
@@ -210,6 +223,20 @@ export class Carousel {
     // Join the usual curve part-way, so the car carries on from exactly where it was let go.
     const reach = Math.max(1, Math.abs(left))
     this.go(target, d.active || this.byVisitor, performance.now() - easeInverse(1 - Math.abs(left) / reach) * MOVE_MS, target - Math.sign(left) * reach)
+  }
+
+  /** The car drawn at this point of the window, front one first, or -1. */
+  private carAt(x: number, y: number) {
+    const hit = this.cars
+      .map((car, i) => ({ i, z: Number(car.style.zIndex), visible: car.style.visibility !== 'hidden', r: car.getBoundingClientRect() }))
+      .filter(({ visible, r }) => {
+        // The picture has empty margins around the car.
+        const fx = (x - r.left) / r.width
+        const fy = (y - r.top) / r.height
+        return visible && fx > 0.16 && fx < 0.84 && fy > 0.2 && fy < 0.92
+      })
+      .sort((a, b) => b.z - a.z)[0]
+    return hit?.i ?? -1
   }
 
   // ---------------------------------------------------------------- drawing
@@ -231,6 +258,7 @@ export class Carousel {
       blurred.style.opacity = clamp(t * 2.5, 0, 1).toFixed(3)
       sharp.style.opacity = clamp((1 - t) * 1.6, 0, 1).toFixed(3)
     })
+    this.root.dataset.car = String(modulo(Math.round(this.pos), this.options.colors.length))
     // Page colour: the next slide's room fades in over the current one.
     const count = this.rooms.length
     const current = modulo(Math.floor(this.pos), count)

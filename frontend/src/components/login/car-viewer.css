@@ -1,0 +1,142 @@
+/* 3D view of a car (CarViewer.tsx). --room is the car's page colour in the carousel. */
+.car-viewer {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  overflow: hidden;
+  background: radial-gradient(120% 90% at 50% 62%, color-mix(in srgb, var(--room) 45%, #fff), var(--room) 52%, color-mix(in srgb, var(--room) 45%, #070b1a));
+  color: #fff;
+}
+.dark .car-viewer {
+  background: radial-gradient(120% 90% at 50% 62%, var(--room), color-mix(in srgb, var(--room) 50%, #070b1a) 50%, #070b1a);
+}
+.car-viewer[open] {
+  animation: car-viewer-in 0.35s ease-out;
+}
+.car-viewer::backdrop {
+  background: #070b1a;
+}
+.car-viewer :focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+.car-viewer canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: grab;
+  touch-action: none;
+  transition: opacity 0.5s;
+}
+.car-viewer canvas:active {
+  cursor: grabbing;
+}
+/* The canvas has the focus as soon as the view opens: mark the hint, not the whole screen. */
+.car-viewer canvas:focus-visible {
+  outline: none;
+}
+.car-viewer canvas:focus-visible ~ footer .car-viewer-hint {
+  box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.75);
+}
+.car-viewer canvas[data-ready] {
+  opacity: 1;
+}
+.car-viewer h2 {
+  position: absolute;
+  top: 24px;
+  left: 28px;
+  font-size: clamp(18px, 2.4vw, 28px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  pointer-events: none;
+}
+.car-viewer-close {
+  position: absolute;
+  top: 18px;
+  right: 22px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #fbbf24;
+  color: #0b1024;
+  cursor: pointer;
+}
+.car-viewer-status {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 40px);
+  text-align: center;
+  font-weight: 600;
+  transform: translate(-50%, -50%);
+}
+.car-viewer progress {
+  width: 200px;
+  height: 6px;
+  margin-top: 12px;
+  overflow: hidden;
+  appearance: none;
+  border-radius: 9px;
+  background: rgb(255 255 255 / 0.3);
+}
+.car-viewer progress::-webkit-progress-bar {
+  background: transparent;
+}
+.car-viewer progress::-webkit-progress-value {
+  background: #fff;
+}
+.car-viewer progress::-moz-progress-bar {
+  background: #fff;
+}
+.car-viewer footer {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  padding: 0 16px max(16px, env(safe-area-inset-bottom));
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.4;
+  text-shadow: 0 1px 3px rgb(7 11 26 / 0.6);
+  pointer-events: none;
+}
+.car-viewer footer a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  pointer-events: auto;
+}
+.car-viewer-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 99px;
+  background: rgb(7 11 26 / 0.45);
+  font-size: 13px;
+  font-weight: 600;
+  text-shadow: none;
+}
+.car-viewer-hint svg {
+  width: 18px;
+  height: 18px;
+}
+
+@keyframes car-viewer-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .car-viewer[open] {
+    animation: none;
+  }
+}

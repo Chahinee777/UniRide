@@ -44,6 +44,9 @@ Sign in with `admin / admin123` (admin, full CRUD) or `chahine / chahine123` (us
 ## Pages
 
 - **Sign-in**: a carousel of cars behind the Keycloak button (`src/pages/LoginPage.tsx`, `src/components/login/`). To change a car, replace `public/cars/<id>.webp` and `<id>-blur.webp` (1800 x 900 frame, car about 1400 wide and centred, tyres on y = 800; the blurred copy is 600 wide) and edit the `CARS` list.
+  Pressing the Golf (or "3D view") opens a 3D model to turn and zoom, drawn with three.js, which is downloaded only then (`CarViewer.tsx`, `car-scene.ts`). Any car gets one with a `model` in `CARS`. The Golf is by [Ddiaz Design](https://sketchfab.com/3d-models/2019-volkswagen-golf-r-ae63f9a1b236480588bd2e8dcce7b7b2), CC BY-NC-SA 4.0: non-commercial use only, keep the credit (`public/models/LICENSE.md`).
+
+  ![Golf in 3D](docs/screenshots/golf-3d.png)
 - **Dashboard**: counts from the 7 services, next departures, latest notifications.
 - **Rides**: cards with search and status filter, book a seat, offer a ride; **ride detail** with its bookings and reviews.
 - **Bookings, Payments, Reviews, Complaints, Notifications, Users**: table with search, create/edit dialog, delete confirmation. Id fields are selects filled from the related service.

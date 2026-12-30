@@ -1,14 +1,31 @@
-import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, Car, LogIn, MapPin, ShieldCheck, Star, Users, Wallet } from 'lucide-react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { ArrowLeft, ArrowRight, Car, LogIn, MapPin, Rotate3d, ShieldCheck, Star, Users, Wallet } from 'lucide-react'
 import { Carousel } from '@/components/login/carousel'
+import type { CarModel } from '@/components/login/CarViewer'
 import { Logo } from '@/components/app/Layout'
 import { useAuth } from '@/lib/auth'
 import { ThemeToggle } from '@/lib/theme'
 import '@/components/login/login.css'
 
-/** The cars (public/cars/<id>.webp and <id>-blur.webp) and the UniRide colour of the page behind each. */
-const CARS = [
-  { id: 'golf', name: 'Volkswagen Golf R', color: '#0284c7' },
+// three.js comes along with the viewer, so neither is downloaded before a car is opened.
+const CarViewer = lazy(() => import('@/components/login/CarViewer'))
+
+const GOLF: CarModel = {
+  url: '/models/golf-r.glb',
+  title: 'Volkswagen Golf R',
+  credit: {
+    title: '2019 Volkswagen Golf R',
+    source: 'https://sketchfab.com/3d-models/2019-volkswagen-golf-r-ae63f9a1b236480588bd2e8dcce7b7b2',
+    author: 'Ddiaz Design',
+    authorUrl: 'https://sketchfab.com/ddiaz-design',
+    license: 'CC BY-NC-SA 4.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by-nc-sa/4.0/',
+  },
+}
+
+/** The cars (public/cars/<id>.webp and <id>-blur.webp) and the UniRide colour of the page behind each. A car with a `model` opens in 3D. */
+const CARS: { id: string; name: string; color: string; model?: CarModel }[] = [
+  { id: 'golf', name: 'Volkswagen Golf R', color: '#0284c7', model: GOLF },
   { id: 'bmw', name: 'BMW sedan', color: '#c026d3' },
   { id: 'cla', name: 'Mercedes CLA', color: '#4f46e5' },
 ]
@@ -32,12 +49,14 @@ export function LoginPage() {
   const carousel = useRef<Carousel | null>(null)
   const [loaded, setLoaded] = useState(false)
   const [announced, setAnnounced] = useState('')
+  const [opened, setOpened] = useState<number | null>(null)
 
   useEffect(() => {
     const el = root.current!
     const c = new Carousel(el, {
       colors: CARS.map((car) => car.color),
       onSettle: (i, byVisitor) => byVisitor && setAnnounced(CARS[i].name),
+      onPress: (i) => CARS[i].model && setOpened(i),
     })
     carousel.current = c
     let gone = false
@@ -53,6 +72,9 @@ export function LoginPage() {
       c.destroy()
     }
   }, [])
+
+  useEffect(() => carousel.current?.hold(opened !== null), [opened])
+  const shown = opened === null ? undefined : CARS[opened]
 
   return (
     <main ref={root} className="login" aria-label="Sign in to UniRide">
@@ -97,6 +119,15 @@ export function LoginPage() {
         <ArrowRight />
       </button>
 
+      {CARS.map(
+        (car, i) =>
+          car.model && (
+            <button key={car.id} type="button" className="login-3d" data-for={i} aria-label={`See the ${car.name} in 3D`} onClick={() => setOpened(i)}>
+              <Rotate3d /> 3D view
+            </button>
+          ),
+      )}
+
       <section data-part="panel" className="login-panel" aria-labelledby="login-title">
         <div className="login-head">
           <div>
@@ -130,6 +161,12 @@ export function LoginPage() {
       <p className="sr-only" aria-live="polite">
         {announced}
       </p>
+
+      {shown?.model && (
+        <Suspense>
+          <CarViewer model={shown.model} color={shown.color} onClose={() => setOpened(null)} />
+        </Suspense>
+      )}
     </main>
   )
 }
