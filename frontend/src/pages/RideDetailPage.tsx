@@ -11,7 +11,7 @@ import { api } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { formatDateTime, formatMoney } from '@/lib/format'
 import { useList } from '@/lib/hooks'
-import { MY_BOOKING, RESOURCES } from '@/lib/resources'
+import { MY_BOOKING, RESOURCES, type RefLists } from '@/lib/resources'
 import { useMe } from '@/lib/useMe'
 import type { Ride } from '@/lib/types'
 
@@ -50,7 +50,11 @@ export function RideDetailPage() {
   const seatsLeft = Math.max((ride?.availableSeats ?? 0) - seatsBooked, 0)
   const rideReviews = useMemo(() => reviews.data.filter((r) => r.rideId === rideId), [reviews.data, rideId])
   const avg = rideReviews.length ? rideReviews.reduce((s, r) => s + r.rating, 0) / rideReviews.length : 0
-  const refs = { users: users.data, rides: ride ? [ride] : [] }
+  const refs: RefLists = {
+    users: users.data.length ? users.data : users.loading ? undefined : users.error ? null : [],
+    rides: ride ? [ride] : [],
+    bookings: bookings.data,
+  }
 
   if (error) return <ErrorBanner message={error} onRetry={() => void load()} />
   if (!ride) return <Spinner />

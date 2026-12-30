@@ -1,6 +1,10 @@
-import type { EntityMap, ResourceKey } from './types'
+import { formatShortDateTime } from './format'
+import type { Booking, EntityMap, ResourceKey, Ride, User } from './types'
 
 export type FieldKind = 'text' | 'email' | 'number' | 'decimal' | 'datetime' | 'select' | 'textarea' | 'boolean' | 'ref'
+
+/** Lists loaded for the reference fields: missing = still loading, null = the service did not answer. */
+export type RefLists = Partial<{ [K in ResourceKey]: EntityMap[K][] | null }>
 
 export interface Field {
   name: string
@@ -10,6 +14,8 @@ export interface Field {
   options?: string[]
   /** For `ref`: the resource the id points to (a select filled from that service). */
   ref?: ResourceKey
+  /** For a `ref` to users: only list the users who have this role. */
+  refRole?: User['role']
   min?: number
   max?: number
   /** Shown as a column in the table. */
@@ -51,7 +57,7 @@ export const RESOURCES: Record<ResourceKey, ResourceDef> = {
     service: 'ride-service · MS2',
     description: 'Trips offered by drivers. Creating one publishes a message on rideQueue.',
     fields: [
-      { name: 'driverId', label: 'Driver', kind: 'ref', ref: 'users', required: true, column: true },
+      { name: 'driverId', label: 'Driver', kind: 'ref', ref: 'users', refRole: 'DRIVER', required: true, column: true },
       { name: 'departure', label: 'Departure', kind: 'text', required: true, column: true },
       { name: 'destination', label: 'Destination', kind: 'text', required: true, column: true },
       { name: 'departureTime', label: 'Departure time', kind: 'datetime', required: true, column: true },
@@ -113,7 +119,7 @@ export const RESOURCES: Record<ResourceKey, ResourceDef> = {
     fields: [
       { name: 'rideId', label: 'Ride', kind: 'ref', ref: 'rides', required: true, column: true },
       { name: 'reviewerId', label: 'Reviewer', kind: 'ref', ref: 'users', required: true, column: true },
-      { name: 'driverId', label: 'Driver', kind: 'ref', ref: 'users', required: true, column: true },
+      { name: 'driverId', label: 'Driver', kind: 'ref', ref: 'users', refRole: 'DRIVER', required: true, column: true },
       { name: 'rating', label: 'Rating', kind: 'select', options: ['1', '2', '3', '4', '5'], required: true, column: true, default: 5 },
       { name: 'comment', label: 'Comment', kind: 'textarea', column: true },
     ],
@@ -150,22 +156,71 @@ export function emptyRecord(def: ResourceDef): Record<string, unknown> {
   return out
 }
 
-/** Short human label for a record, used to fill reference selects and table cells. */
-export function recordLabel<K extends ResourceKey>(key: K, r: EntityMap[K]): string {
+/** Short human label for a record, used in table cells. "refs" gives the names behind a booking's ids. */
+export function recordLabel<K extends ResourceKey>(key: K, r: EntityMap[K], refs: RefLists = {}): string {
   switch (key) {
     case 'users': {
-      const u = r as EntityMap['users']
+      const u = r as User
       return `${u.firstName} ${u.lastName}`
     }
     case 'rides': {
-      const x = r as EntityMap['rides']
+      const x = r as Ride
       return `${x.departure} → ${x.destination}`
     }
     case 'bookings': {
-      const b = r as EntityMap['bookings']
-      return `Booking #${b.id} · ride #${b.rideId}`
+      const b = r as Booking
+      const passenger = refs.users?.find((u) => u.id === b.passengerId)
+      const ride = refs.rides?.find((x) => x.id === b.rideId)
+      return `${passenger ? recordLabel('users', passenger) : 'Booking'} · ${ride ? recordLabel('rides', ride) : `ride #${b.rideId}`}`
     }
     default:
       return `#${(r as { id?: number }).id}`
+  }
+}
+
+/** Seats still free on a ride: same rule as booking-service (cancelled bookings do not count). */
+export function seatsLeft(ride: Ride, bookings: Booking[]): number {
+  const booked = bookings.filter((b) => b.rideId === ride.id && b.status !== 'CANCELLED').reduce((sum, b) => sum + b.seats, 0)
+  return Math.max(ride.availableSeats - booked, 0)
+}
+
+export interface RefOption {
+  value: string
+  label: string
+  disabled?: boolean
+}
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
+
+/**
+ * Choices of a reference field, described by name instead of id. "current" is the value already
+ * saved in the record: it stays in the list even when it could not be chosen for a new record.
+ */
+export function refOptions(def: ResourceDef, f: Field, refs: RefLists, current?: unknown): RefOption[] {
+  const isCurrent = (r: { id?: number }) => current !== undefined && current !== null && r.id === Number(current)
+  switch (f.ref) {
+    case 'users':
+      return (refs.users ?? [])
+        .filter((u) => !f.refRole || u.role === f.refRole || isCurrent(u))
+        .map((u) => ({ value: String(u.id), label: [recordLabel('users', u), u.university].filter(Boolean).join(' · ') }))
+        .sort((a, b) => a.label.localeCompare(b.label))
+    case 'rides': {
+      const forBooking = def.key === 'bookings' // booking-service only accepts open rides with a free seat
+      return (refs.rides ?? [])
+        .filter((r) => !forBooking || r.status === 'OPEN' || isCurrent(r))
+        .sort((a, b) => a.departureTime.localeCompare(b.departureTime))
+        .map((r) => {
+          const label = `${recordLabel('rides', r)} · ${formatShortDateTime(r.departureTime)}`
+          if (!forBooking || !refs.bookings) return { value: String(r.id), label }
+          const left = seatsLeft(r, refs.bookings)
+          return { value: String(r.id), label: `${label} · ${left ? `${left} left` : 'full'}`, disabled: left === 0 && !isCurrent(r) }
+        })
+    }
+    case 'bookings':
+      return [...(refs.bookings ?? [])]
+        .sort((a, b) => (b.id ?? 0) - (a.id ?? 0))
+        .map((b) => ({ value: String(b.id), label: `${recordLabel('bookings', b, refs)} · ${plural(b.seats, 'seat')}` }))
+    default:
+      return []
   }
 }
