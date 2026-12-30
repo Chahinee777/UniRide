@@ -55,7 +55,7 @@ public class UniRideDataService {
     public String read(String resource, String search, Long myId, boolean admin) throws JsonProcessingException {
         List<?> rows = switch (resource) {
             case "users" -> userClient.findAll();
-            case "rides" -> rideClient.findAll();
+            case "rides" -> ridesWithSeatsLeft();
             case "reviews" -> reviewClient.findAll();
             case "bookings" -> bookingClient.findAll().stream().filter(b -> admin || b.passengerId().equals(myId)).toList();
             case "payments" -> paymentClient.findAll().stream().filter(p -> admin || p.userId().equals(myId)).toList();
@@ -76,13 +76,25 @@ public class UniRideDataService {
         return "{\"total\":" + found.size() + ",\"rows\":[" + String.join(",", sent) + "]}";
     }
 
+    /** availableSeats becomes the seats left: same rule as booking-service (cancelled bookings do not count). */
+    private List<RideDto> ridesWithSeatsLeft() {
+        List<BookingDto> bookings = bookingClient.findAll();
+        return rideClient.findAll().stream().map(ride -> {
+            int booked = bookings.stream()
+                    .filter(b -> b.rideId().equals(ride.id()) && !"CANCELLED".equals(b.status()))
+                    .mapToInt(BookingDto::seats).sum();
+            return ride.withAvailableSeats(Math.max(ride.availableSeats() - booked, 0));
+        }).toList();
+    }
+
     /** Describes read() to the model, which decides by itself when to call it ("tool calling"). */
     public List<Map<String, Object>> tools() {
         return List.of(Map.of(
                 "type", "function",
                 "function", Map.of(
                         "name", "read_data",
-                        "description", "Reads the current UniRide data. Rows are linked by ids: a ride has a driverId (users), "
+                        "description", "Reads the current UniRide data. Rows are linked by ids: a ride has a driverId (users) and "
+                                + "availableSeats is its number of seats left, "
                                 + "a booking a rideId and a passengerId, a payment a bookingId, a review a rideId and a driverId. "
                                 + "Only the 30 newest rows are returned, total is the real number of matching rows.",
                         "parameters", Map.of(
