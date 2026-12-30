@@ -227,5 +227,26 @@ and calls every CRUD endpoint through the Gateway.
 
 Details in [frontend/README.md](frontend/README.md).
 
+## Monitoring (Prometheus + Grafana)
+
+`docker compose up -d` also starts both. Open **http://localhost:3001** (no sign-in needed to look).
+
+1. Each service publishes its numbers on `/actuator/prometheus` (Actuator + Micrometer).
+2. **Prometheus** (http://localhost:9090) reads them every 5 seconds; the list of services is in `monitoring/prometheus.yml`.
+3. **Grafana** draws them: services up or down, requests, errors, memory and CPU.
+
+**Demo:** `docker compose stop ride-service`. After a few seconds `ride-service` turns red (DOWN), and calls to
+`/api/rides` through the Gateway return 503 and appear under *Errors*. `docker compose start ride-service` brings it back.
+Grafana shows UP before the Gateway can use the service again: wait about a minute, because the Gateway
+refreshes its list from Eureka every 30 seconds. The same applies right after the first start.
+
+- Errors are counted by the Gateway, because a stopped service cannot report its own errors.
+- Prometheus uses a fixed list instead of Eureka, because a stopped service leaves Eureka and would disappear instead of showing DOWN.
+
+## Automatic builds (GitHub Actions)
+
+On every push, `.github/workflows/build.yml` compiles each service and runs its unit tests (`mvn verify`), and builds
+the frontend. Results are in the **Actions** tab. The unit tests use a fake repository (Mockito), so they need no database.
+
 ## Not included yet (next steps)
 Config Server, OpenFeign calls between services, DTOs.
