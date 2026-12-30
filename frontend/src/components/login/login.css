@@ -173,6 +173,49 @@
   height: 46%;
 }
 
+/* "3D view", under the right arrow (beside it on upright screens), only while its car is in front. */
+.login-3d {
+  position: absolute;
+  top: calc(var(--arrow-y) + var(--arrow-d) / 2 + 14px);
+  left: calc(50% + var(--arrow-dx));
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 99px;
+  background: rgb(7 11 26 / 0.72);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(-50%);
+  transition: opacity 0.25s, visibility 0.25s;
+}
+.login-3d svg {
+  width: 17px;
+  height: 17px;
+}
+.login[data-car='0'] .login-3d[data-for='0'] {
+  opacity: 1;
+  visibility: visible;
+}
+.login[data-tier='tall'] .login-3d {
+  top: calc(var(--arrow-y) - 17px);
+  left: calc(50% + var(--arrow-dx) + var(--arrow-d) / 2 + 12px);
+  transform: none;
+}
+.login[data-tier='short'] .login-3d {
+  top: calc(var(--arrow-y) + var(--arrow-d) / 2 + 5px);
+  height: 26px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
 .login-panel {
   position: absolute;
   bottom: calc(24 * var(--u));
