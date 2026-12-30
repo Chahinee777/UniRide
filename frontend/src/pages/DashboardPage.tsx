@@ -175,7 +175,7 @@ export function DashboardPage() {
 
       {!isAdmin && (
         <p className="mt-6 flex items-center justify-center gap-2 text-center text-xs text-ink/50">
-          <StatusPill value="USER" /> Read-only account: creating bookings, payments or complaints needs the admin role.
+          <StatusPill value="USER" /> You can book a seat from the Rides page. Creating payments or complaints needs the admin role.
         </p>
       )}
     </>

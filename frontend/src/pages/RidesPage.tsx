@@ -8,7 +8,7 @@ import { EmptyState, ErrorBanner, Glass, IconChip, PageHeader, ReadOnlyNote, Spi
 import { useAuth } from '@/lib/auth'
 import { formatDateTime, formatMoney } from '@/lib/format'
 import { useList } from '@/lib/hooks'
-import { RESOURCES } from '@/lib/resources'
+import { MY_BOOKING, RESOURCES } from '@/lib/resources'
 import { useMe } from '@/lib/useMe'
 import { useRefs } from '@/lib/useRefs'
 import type { Ride, RideStatus } from '@/lib/types'
@@ -97,7 +97,7 @@ export function RidesPage() {
         <div className="grid gap-5 md:grid-cols-2 2xl:grid-cols-3">
           {list.map((r) => {
             const d = drivers.get(r.driverId)
-            const canBook = isAdmin && r.status === 'OPEN' && r.availableSeats > 0
+            const canBook = (isAdmin || (me && me.id !== r.driverId)) && r.status === 'OPEN' && r.availableSeats > 0
             return (
               <Glass key={r.id} className="flex flex-col gap-5 rounded-[30px] p-6">
                 <div className="flex items-center justify-between gap-3">
@@ -151,7 +151,7 @@ export function RidesPage() {
         onSaved={() => void reload()}
       />
       <RecordDialog
-        def={RESOURCES.bookings}
+        def={isAdmin ? RESOURCES.bookings : MY_BOOKING}
         open={booking.open}
         onOpenChange={(open) => setBooking((s) => ({ ...s, open }))}
         record={null}

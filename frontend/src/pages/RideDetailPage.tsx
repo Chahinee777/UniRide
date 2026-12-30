@@ -11,7 +11,7 @@ import { api } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { formatDateTime, formatMoney } from '@/lib/format'
 import { useList } from '@/lib/hooks'
-import { RESOURCES } from '@/lib/resources'
+import { MY_BOOKING, RESOURCES } from '@/lib/resources'
 import { useMe } from '@/lib/useMe'
 import type { Ride } from '@/lib/types'
 
@@ -78,10 +78,10 @@ export function RideDetailPage() {
               <StatusPill value={ride.status} />
               <span className="text-3xl font-bold text-ink">{formatMoney(ride.pricePerSeat)}</span>
             </div>
-            {isAdmin && (
+            {(isAdmin || (me && me.id !== ride.driverId)) && (
               <div className="flex flex-wrap gap-2">
-                <GlassButton aria-label="Edit ride" icon={<Pencil className="size-4" />} onClick={() => setDialog('edit')} />
-                <GlassButton aria-label="Delete ride" className="text-rose-600 dark:text-rose-300" icon={<Trash2 className="size-4" />} onClick={() => setDialog('delete')} />
+                {isAdmin && <GlassButton aria-label="Edit ride" icon={<Pencil className="size-4" />} onClick={() => setDialog('edit')} />}
+                {isAdmin && <GlassButton aria-label="Delete ride" className="text-rose-600 dark:text-rose-300" icon={<Trash2 className="size-4" />} onClick={() => setDialog('delete')} />}
                 {ride.status === 'OPEN' && seatsLeft > 0 && (
                   <GlassButton material="tinted" className="bg-sky-500 text-white" icon={<Ticket className="size-4" />} iconPosition="start" onClick={() => setDialog('book')}>
                     Book a seat
@@ -166,7 +166,7 @@ export function RideDetailPage() {
 
       <RecordDialog def={RESOURCES.rides} open={dialog === 'edit'} onOpenChange={(o) => !o && setDialog(null)} record={ride as unknown as Record<string, unknown>} refs={refs} onSaved={() => void load()} />
       <RecordDialog
-        def={RESOURCES.bookings}
+        def={isAdmin ? RESOURCES.bookings : MY_BOOKING}
         open={dialog === 'book'}
         onOpenChange={(o) => !o && setDialog(null)}
         record={null}

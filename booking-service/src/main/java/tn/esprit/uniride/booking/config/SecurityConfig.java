@@ -23,6 +23,7 @@ import java.util.Map;
  * OAuth2 Resource Server (Keycloak).
  * - /actuator and Swagger are public
  * - GET  /api/** : role user or admin
+ * - POST /api/bookings : role user (for themselves, see BookingService) or admin
  * - other methods: role admin
  * Roles are read from the client roles of the Keycloak client "uniride-service" (resource_access).
  */
@@ -40,7 +41,9 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/actuator/**", "/swagger-ui.html", "/swagger-ui/**",
                         "/v3/api-docs/**", "/api/*/v3/api-docs/**", "/api/*/v3/api-docs").permitAll()
+                .requestMatchers("/error").permitAll() // lets the error message reach the user
                 .requestMatchers(HttpMethod.GET, "/api/**").hasAnyRole("user", "admin")
+                .requestMatchers(HttpMethod.POST, "/api/bookings").hasAnyRole("user", "admin")
                 .anyRequest().hasRole("admin")
             )
             .oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtConverter())));

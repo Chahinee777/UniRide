@@ -66,7 +66,7 @@ export function Layout() {
               <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-fuchsia-400 to-indigo-500 text-sm font-bold text-white">{initials}</span>
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold text-ink">{fullName || username}</p>
-                <p className="text-xs text-ink/55">{isAdmin ? 'Admin · full access' : 'User · read only'}</p>
+                <p className="text-xs text-ink/55">{isAdmin ? 'Admin · full access' : 'User · can book'}</p>
               </div>
             </div>
             <GlassButton size="md" onClick={logout} className="w-full" icon={<LogOut className="size-4" />}>

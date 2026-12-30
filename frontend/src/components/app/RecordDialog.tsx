@@ -73,7 +73,8 @@ export function RecordDialog({ def, open, onOpenChange, record, preset, refs, on
     }
     setSaving(true)
     try {
-      const body = toBody(def, form) as never
+      // the preset also holds values that the form does not show, e.g. the passenger of MY_BOOKING
+      const body = { ...(editing ? {} : preset), ...toBody(def, form) } as never
       const client = api[def.key]
       if (editing) await client.update(record!.id as number, body)
       else await client.create(body)

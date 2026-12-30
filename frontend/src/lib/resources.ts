@@ -135,6 +135,12 @@ export const RESOURCES: Record<ResourceKey, ResourceDef> = {
   },
 }
 
+/** Booking form of a normal user: they book for themselves (passengerId comes from the preset) and the status is PENDING. */
+export const MY_BOOKING: ResourceDef = {
+  ...RESOURCES.bookings,
+  fields: RESOURCES.bookings.fields.filter((f) => f.name === 'rideId' || f.name === 'seats'),
+}
+
 /** Fields whose numeric value is stored as a number in the entity (selects included). */
 export const NUMERIC_SELECTS = new Set(['rating'])
 

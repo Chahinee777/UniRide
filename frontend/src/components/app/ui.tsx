@@ -168,7 +168,7 @@ export function Stars({ value }: { value: number }) {
 export function ReadOnlyNote() {
   return (
     <p className="mb-5 flex items-center gap-2 rounded-2xl bg-sky-400/10 px-4 py-2.5 text-sm text-sky-800 dark:text-sky-100 ring-1 ring-inset ring-sky-300/20">
-      You have the <b>user</b> role, so you can only read. Creating, editing and deleting need the <b>admin</b> role.
+      You have the <b>user</b> role, so you can read, and book a seat for yourself on the Rides page. Everything else needs the <b>admin</b> role.
     </p>
   )
 }
